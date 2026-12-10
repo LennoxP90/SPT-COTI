@@ -25,6 +25,36 @@ public class CotiRenderTypeTagTests
         Assert.Null( CotiRenderTypeTag.For( own, 2000 ) );
     }
 
+    // EFT's SpeedTree leaves and fronds (Nature/SpeedTreeEFT, queue 2450 and 2452) declare Opaque and are cut by their
+    // texture's alpha: drawn as solid cards they hide the heat behind every needle gap the eye sees through.
+    [Theory]
+    [InlineData( 2450 )]
+    [InlineData( 2452 )]
+    [InlineData( 2500 )]
+    public void OpaqueInTheAlphaTestQueueIsDrawnCutOut( int queue )
+    {
+        Assert.Equal( "TransparentCutout", CotiRenderTypeTag.For( "Opaque", queue ) );
+    }
+
+    [Theory]
+    [InlineData( 2000 )]
+    [InlineData( 2449 )]
+    [InlineData( 2501 )]
+    [InlineData( 3000 )]
+    public void OpaqueOutsideTheAlphaTestQueueIsKept( int queue )
+    {
+        Assert.Null( CotiRenderTypeTag.For( "Opaque", queue ) );
+    }
+
+    [Theory]
+    [InlineData( "TreeLeaf", 2450 )]
+    [InlineData( "TransparentCutout", 2450 )]
+    [InlineData( "Grass", 2450 )]
+    public void ACutoutTagTheShaderDrawsIsKeptInTheAlphaTestQueue( string own, int queue )
+    {
+        Assert.Null( CotiRenderTypeTag.For( own, queue ) );
+    }
+
     [Theory]
     [InlineData( "Transparent", 2000, "Opaque" )]            // a road decal that is the ground on a bridge
     [InlineData( "Transparent", 2450, "TransparentCutout" )]

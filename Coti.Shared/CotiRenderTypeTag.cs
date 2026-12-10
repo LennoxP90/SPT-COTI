@@ -25,11 +25,15 @@ namespace Coti.Shared
     /// The tag to give a material, or null to leave it alone. A material in the opaque queues with no tag draws as a
     /// solid surface. One whose tag the heat-only shader has no sub-shader for (Transparent on a road decal that is the
     /// ground on a bridge) does too when a world renderer using it stands on a solid collider: collision says it is
-    /// solid, where a flashlight's beam mesh, in the same queue with the same tag, has none. Left alone: a tag already
+    /// solid, where a flashlight's beam mesh, in the same queue with the same tag, has none. A tag already drawn is left alone, except Opaque in the AlphaTest queue, which is cut out. Left alone: a tag already
     /// drawn, COTI's own tags, and anything outside the opaque queues (sky, transparents, effects).
     /// </summary>
     public static string For( string ownTag, int renderQueue, bool onSolidCollider = false )
     {
+      // A shader that declares Opaque but queues its material in AlphaTest is cut by its texture's alpha (EFT's SpeedTree
+      // leaves and fronds): drawn as a solid card it would hide the heat behind every gap the eye sees through.
+      if( ownTag == "Opaque" && renderQueue >= AlphaTest && renderQueue <= GeometryLast )
+        return "TransparentCutout";
       if( !string.IsNullOrEmpty( ownTag ) && ( System.Array.IndexOf( Drawn, ownTag ) >= 0 || ownTag.StartsWith( "Coti" ) || !onSolidCollider ) )
         return null;
       if( renderQueue < Geometry || renderQueue > GeometryLast )

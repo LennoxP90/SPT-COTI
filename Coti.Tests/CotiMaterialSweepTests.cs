@@ -27,9 +27,12 @@ public class CotiMaterialSweepTests
     [Fact]
     public void InsideThemWhetherATagIsGivenDoesNotDependOnTheQueue()
     {
+        // Opaque alone is excepted: in the AlphaTest queue it is cut out (CotiRenderTypeTagTests pins that edge).
         foreach( var tag in Tags )
             foreach( var solid in new[] { false, true } )
             {
+                if( tag == "Opaque" )
+                    continue;
                 var given = CotiRenderTypeTag.For( tag, OpaqueQueues[0], solid ) != null;
                 foreach( var queue in OpaqueQueues )
                     Assert.Equal( given, CotiRenderTypeTag.For( tag, queue, solid ) != null );
