@@ -269,6 +269,10 @@ public class CotiTubeDto
   [JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
   public CotiTextBlockDto? Text { get; set; }
 
+  [JsonPropertyName( "circle" )]
+  [JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+  public CotiCircleBlockDto? Circle { get; set; }
+
   public static Dictionary<string, CotiTubeDto?>? FromShared( Dictionary<string, CotiTube>? tubes )
   {
     if( tubes == null )
@@ -282,6 +286,7 @@ public class CotiTubeDto
         Mount = CotiMountBlockDto.FromShared( kv.Value.Mount ),
         Pod = kv.Value.Pod == null ? null : CotiPodBlockDto.FromShared( kv.Value.Pod ),
         Text = CotiTextBlockDto.FromShared( kv.Value.Text ),
+        Circle = CotiCircleBlockDto.FromShared( kv.Value.Circle ),
       };
     }
 
@@ -302,7 +307,7 @@ public class CotiTubeDto
     {
       shared[kv.Key] = kv.Value == null
           ? null!
-          : new CotiTube { Mount = kv.Value.Mount?.ToShared()!, Pod = kv.Value.Pod?.ToShared(), Text = kv.Value.Text?.ToShared() };
+          : new CotiTube { Mount = kv.Value.Mount?.ToShared()!, Pod = kv.Value.Pod?.ToShared(), Text = kv.Value.Text?.ToShared(), Circle = kv.Value.Circle?.ToShared() };
     }
 
     return shared;
@@ -359,4 +364,21 @@ public class CotiTextBlockDto
     source == null ? null : new() { Align = source.Align, Edge = source.Edge, Y = source.Y };
 
   public CotiTextBlock ToShared() => new() { Align = Align, Edge = Edge, Y = Y };
+}
+
+public class CotiCircleBlockDto
+{
+  [JsonPropertyName( "dx" )]
+  public float Dx { get; set; }
+
+  [JsonPropertyName( "dy" )]
+  public float Dy { get; set; }
+
+  [JsonPropertyName( "scale" )]
+  public float Scale { get; set; } = 1f;
+
+  public static CotiCircleBlockDto? FromShared( CotiCircleBlock? source ) =>
+    source == null ? null : new() { Dx = source.Dx, Dy = source.Dy, Scale = source.Scale };
+
+  public CotiCircleBlock ToShared() => new() { Dx = Dx, Dy = Dy, Scale = Scale };
 }

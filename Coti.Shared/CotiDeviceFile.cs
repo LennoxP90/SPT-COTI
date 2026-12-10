@@ -124,7 +124,23 @@ namespace Coti.Shared
     /// <summary>Where this tube's messages sit. Null keeps the rule.</summary>
     public CotiTextBlock? Text { get; set; }
 
-    public CotiTube Copy() => new CotiTube { Mount = Mount?.Copy()!, Pod = Pod?.Copy(), Text = Text?.Copy() };
+    /// <summary>Moves and resizes this tube's circle from the layout's. Null keeps the layout's circle.</summary>
+    public CotiCircleBlock? Circle { get; set; }
+
+    public CotiTube Copy() => new CotiTube { Mount = Mount?.Copy()!, Pod = Pod?.Copy(), Text = Text?.Copy(), Circle = Circle?.Copy() };
+  }
+
+  /// <summary>
+  /// A tube's circle changed from the layout's default: moved Dx right and Dy up in screen heights, and its radius
+  /// multiplied by Scale. Zero and 1 are no change, and a file that leaves a field out gets them.
+  /// </summary>
+  public class CotiCircleBlock
+  {
+    public float Dx { get; set; }
+    public float Dy { get; set; }
+    public float Scale { get; set; } = 1f;
+
+    public CotiCircleBlock Copy() => (CotiCircleBlock)MemberwiseClone();
   }
 
   /// <summary>

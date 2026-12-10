@@ -194,7 +194,7 @@ namespace Coti.Client
       for( var i = 0; i < layout.Tubes.Count; i++ )
       {
         var tube = layout.Tubes[i];
-        Place( CotiCircles.FromLayout( tube, Aspect ), tube.Label, host.TextPlacement( tube.Label ),
+        Place( CotiCircles.FromLayout( tube, Aspect, host.Tubes.TryGetValue( tube.Label, out var placed ) ? placed.Circle : null ), tube.Label, host.TextPlacement( tube.Label ),
             CotiTubeSet.Bit( CotiTubes.SlotName( tube.Label, layout ) ), filledSlots, litSlots );
       }
     }

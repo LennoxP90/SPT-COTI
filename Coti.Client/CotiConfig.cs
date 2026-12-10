@@ -354,6 +354,7 @@ namespace Coti.Client
           Mount = CotiTubeValidation.MountFor( device, tube.Label ),
           Pod = declared?.Pod,
           Text = declared?.Text,
+          Circle = declared?.Circle,
         };
       }
 

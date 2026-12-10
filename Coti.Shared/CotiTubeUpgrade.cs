@@ -27,10 +27,11 @@ namespace Coti.Shared
     /// A copy of <paramref name="device"/> as the mount editor saves it: the layout chosen there, and each of that
     /// layout's tubes found in <paramref name="mounts"/> with the pod the device already gives it. Labels outside the
     /// layout are left out. Each tube's text block is the editor's from <paramref name="texts"/>, or the device's own
-    /// when it passes none; the top-level block, which only a file without tubes reads, goes.
+    /// when it passes none, and likewise its circle offset from <paramref name="circles"/>; the top-level block, which only a file without tubes reads, goes.
     /// </summary>
     public static CotiDeviceFile WithLayout( CotiDeviceFile device, CotiLayout layout,
-        IReadOnlyDictionary<string, CotiMountBlock> mounts, IReadOnlyDictionary<string, CotiTextBlock?>? texts = null )
+        IReadOnlyDictionary<string, CotiMountBlock> mounts, IReadOnlyDictionary<string, CotiTextBlock?>? texts = null,
+        IReadOnlyDictionary<string, CotiCircleBlock?>? circles = null )
     {
       var saved = device.Copy();
       saved.Layout = layout.Name;
@@ -50,7 +51,16 @@ namespace Coti.Shared
         else
           text = old?.Text;
 
-        saved.Tubes[tube.Label] = new CotiTube { Mount = mount.Copy(), Pod = old?.Pod?.Copy(), Text = text?.Copy() };
+        CotiCircleBlock? circle = null;
+        if( circles != null )
+          circles.TryGetValue( tube.Label, out circle );
+        else
+          circle = old?.Circle;
+
+        saved.Tubes[tube.Label] = new CotiTube
+        {
+          Mount = mount.Copy(), Pod = old?.Pod?.Copy(), Text = text?.Copy(), Circle = circle?.Copy(),
+        };
       }
 
       WriteLegacyPair( saved, layout );

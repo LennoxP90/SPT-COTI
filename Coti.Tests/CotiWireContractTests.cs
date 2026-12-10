@@ -245,6 +245,7 @@ public class CotiWireContractTests
                 },
                 Pod = new CotiPodBlock { Bone = "axis_3", DownX = -33f, DownY = 1.5f, DownZ = -2.5f },
                 Text = new CotiTextBlock { Align = "left", Edge = 0.7f, Y = 0.05f },
+                Circle = new CotiCircleBlock { Dx = -0.12f, Dy = 0.03f, Scale = 1.1f },
             },
             ["tube_2"] = new CotiTube { Mount = new CotiMountBlock { AnchorBone = "axis_2", PositionX = 0.007f, Scale = 1.518f } },
         };
@@ -283,6 +284,9 @@ public class CotiWireContractTests
             Assert.Equal(tube.Text?.Align, text?.Align);
             Assert.Equal(tube.Text?.Edge, text?.Edge);
             Assert.Equal(tube.Text?.Y, text?.Y);
+        Assert.Equal(tube.Circle?.Dx, got.Tubes[label].Circle?.Dx);
+        Assert.Equal(tube.Circle?.Dy, got.Tubes[label].Circle?.Dy);
+        Assert.Equal(tube.Circle?.Scale, got.Tubes[label].Circle?.Scale);
         }
     }
 
@@ -462,5 +466,19 @@ public class CotiWireContractTests
             Assert.Equal(new[] { "tube_2" }, kept.Tubes!.Keys.ToArray());
             Assert.Contains(merged.Warnings, w => w.Contains("tube_1"));
         }
+    }
+
+    /// <summary>A circle block without a scale reads as 1 from both halves, so a file that moves a circle never resizes it.</summary>
+    [Fact]
+    public void ACircleBlockWithoutAScaleIsNotResized()
+    {
+        const string json = "{\"mount\":{},\"circle\":{\"dx\":0.1}}";
+
+        var server = System.Text.Json.JsonSerializer.Deserialize<Coti.Server.CotiTubeDto>(json)!.Circle!.ToShared();
+        var client = Newtonsoft.Json.JsonConvert.DeserializeObject<Coti.Client.CotiTubeDto>(json)!.Circle!.ToShared();
+
+        Assert.Equal(1f, server.Scale);
+        Assert.Equal(1f, client.Scale);
+        Assert.Equal(0.1f, client.Dx);
     }
 }

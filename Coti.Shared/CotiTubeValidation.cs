@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -53,8 +54,31 @@ namespace Coti.Shared
         }
 
         if( tube != null && device.Tubes.ContainsKey( label ) )
+        {
           tube.Text = Readable( tube.Text, source, $"tube \"{label}\"'s text", warnings );
+          tube.Circle = ReadableCircle( tube.Circle, source, label, warnings );
+        }
       }
+    }
+
+    /// <summary>A circle block with a value that is not a finite number is dropped; one outside its ranges is clamped. Both are named.</summary>
+    private static CotiCircleBlock? ReadableCircle( CotiCircleBlock? circle, string source, string label, List<string> warnings )
+    {
+      if( circle == null )
+        return null;
+
+      if( !Finite( circle.Dx ) || !Finite( circle.Dy ) || !Finite( circle.Scale ) )
+      {
+        warnings.Add( $"{source}: tube \"{label}\"'s circle has a value that is not a finite number - dropped, the circle sits where the layout puts it" );
+        return null;
+      }
+
+      if( Math.Abs( circle.Dx ) > CotiCircles.MaxOffset || Math.Abs( circle.Dy ) > CotiCircles.MaxOffset
+          || circle.Scale < CotiCircles.MinScale || circle.Scale > CotiCircles.MaxScale )
+        warnings.Add( $"{source}: tube \"{label}\"'s circle is past {CotiCircles.MaxOffset} screen heights or outside " +
+            $"{CotiCircles.MinScale}-{CotiCircles.MaxScale} times the size - clamped" );
+
+      return CotiCircles.TrimOffset( circle );
     }
 
     /// <summary>A text block with an unknown align or a value that is not a finite number is dropped: the rule places it.</summary>
