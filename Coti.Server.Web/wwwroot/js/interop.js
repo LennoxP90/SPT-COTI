@@ -45,6 +45,10 @@ export function getTexts() {
   return JSON.stringify(viewer ? viewer.getTexts() : {});
 }
 
+export function getCircles() {
+  return JSON.stringify(viewer ? viewer.getCircles() : {});
+}
+
 export function stop() {
   viewer?.dispose?.();
   viewer = null;

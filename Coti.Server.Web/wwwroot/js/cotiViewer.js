@@ -60,6 +60,14 @@ function placementOf(rect, c, align, aspect) {
 // Text values carry two decimals, the step the inspector and the drag use.
 const snap = v => Math.round(v * 100) / 100 + 0;
 
+// A circle's offset from the layout, in screen heights, held to CotiCircles.MaxOffset and to a step of 0.001.
+const MAX_OFFSET = 0.5;
+const snapOffset = v => Math.round(Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, v)) * 1000) / 1000 + 0;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 1.5;
+const snapScale = v => Math.round(Math.max(MIN_SCALE, Math.min(MAX_SCALE, v)) * 1000) / 1000;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+
 export class CotiViewer {
   // viewport: the element the 3D view fills; panel: the inspector's element.
   constructor(viewport, panel, hosts, callbacks) {
@@ -78,12 +86,15 @@ export class CotiViewer {
     this.mounts = {};
     // label -> text block ({ align, edge, y }, each optional) or null; a field left out keeps the rule
     this.texts = {};
+    // label -> { dx, dy } circle offset in screen heights, or null at the layout's position
+    this.circles = {};
     // The tube the inspector shows, and what of it is selected: 'coti', 'text' or null for the device.
     this.tube = '';
     this.sel = null;
     this.hostId = null;
     this.original = null;
     this.originalTexts = null;
+    this.originalCircles = null;
     this.showAxes = true;
     // index into the host's preview screens
     this.aspect = 0;
@@ -96,7 +107,7 @@ export class CotiViewer {
     this.screenWrap = document.createElement('div');
     this.screenWrap.className = 'coti-screen';
     this.screen = document.createElement('canvas');
-    this.screen.title = 'Every circle on a game screen. Click a text to select it, drag it to move it.';
+    this.screen.title = 'Every circle on a game screen. Click a text or a circle to select it, drag it to move it.';
     this.screenSizes = document.createElement('div');
     this.screenSizes.className = 'coti-steps';
     this.screenWrap.append(this.screen, this.screenSizes);
@@ -229,6 +240,8 @@ export class CotiViewer {
     this.original = structuredClone(this.host.tubes);
     this.texts = structuredClone(this.host.texts);
     this.originalTexts = structuredClone(this.host.texts);
+    this.circles = structuredClone(this.host.circles);
+    this.originalCircles = structuredClone(this.host.circles);
     this.visible = {};
     this.sel = null;
     this.tube = this.host.home;
@@ -303,13 +316,16 @@ export class CotiViewer {
   // stay, so switching back loses nothing, and tubes the page seeded are added. A copy, so the table keeps the
   // server's view and a discarded override is gone the next time the device is opened.
   setLayout(view) {
-    const { tubes, texts, ...rest } = view;
+    const { tubes, texts, circles, ...rest } = view;
     this.host = { ...this.host, ...rest };
     for (const [label, mount] of Object.entries(tubes)) {
       if (!(label in this.mounts)) this.mounts[label] = mount;
     }
     for (const [label, text] of Object.entries(texts)) {
       if (!(label in this.texts)) this.texts[label] = text;
+    }
+    for (const [label, circle] of Object.entries(circles)) {
+      if (!(label in this.circles)) this.circles[label] = circle;
     }
     this.showTubes();
     this.loadScreen();
@@ -325,6 +341,8 @@ export class CotiViewer {
     this.original = structuredClone(this.host.tubes);
     this.texts = structuredClone(this.host.texts);
     this.originalTexts = structuredClone(this.host.texts);
+    this.circles = structuredClone(this.host.circles);
+    this.originalCircles = structuredClone(this.host.circles);
     this.showTubes();
     this.loadScreen();
     this.onDirty(false);
@@ -343,6 +361,7 @@ export class CotiViewer {
     this.refresh();
     this.paintTubes();
     this.paintText();
+    this.paintCircle();
     this.drawScreen();
     if (changed) this.onSelect(kind !== null);
   }
@@ -423,7 +442,36 @@ export class CotiViewer {
 
   // The circle a tube's text sits in, on the screen shown.
   circleOf(label) {
-    return this.host.preview[this.aspect].circles.find(c => c.label === label);
+    const k = this.host.preview[this.aspect].circles.find(c => c.label === label);
+    return k && this.shifted(k);
+  }
+
+  // A circle with this tube's offset applied as CotiCircles.FromLayout does: the horizontal share divides by the aspect,
+  // and the centre stays on the screen.
+  shifted(k, circles = this.circles) {
+    const o = circles[k.label];
+    if (!o) return k;
+    const p = this.host.preview[this.aspect];
+    return {
+      ...k, u: clamp01(k.u + snapOffset(o.dx ?? 0) * p.height / p.width), v: clamp01(k.v + snapOffset(o.dy ?? 0)),
+      r: k.r * snapScale(o.scale ?? 1),
+    };
+  }
+
+  // The tube's offset and size multiplier, zero and 1 where it has none.
+  offsetOf(label) {
+    const o = this.circles[label] || {};
+    return { dx: o.dx ?? 0, dy: o.dy ?? 0, scale: o.scale ?? 1 };
+  }
+
+  // Moves and resizes a tube's circle, and its text with it. A move back to the layout's position removes the block.
+  setCircle(label, dx, dy, scale = this.offsetOf(label).scale) {
+    if (!this.host.tabs.length) return;
+    dx = snapOffset(dx);
+    dy = snapOffset(dy);
+    scale = snapScale(scale);
+    this.circles[label] = dx === 0 && dy === 0 && scale === 1 ? null : { dx, dy, scale };
+    this.textEdited(label);
   }
 
   // Where a tube's text sits: each field its block sets, else the rule's, as CotiDisplayLayout.Resolve does. The
@@ -460,6 +508,7 @@ export class CotiViewer {
       this.paintTubes();
     }
     this.paintText();
+    this.paintCircle();
     this.drawScreen();
     this.onDirty(this.isDirty());
   }
@@ -492,6 +541,19 @@ export class CotiViewer {
     y.placeholder = '0.00';
     this.panel.querySelector('#c-tnote').textContent =
       `${this.tube || 'COTI'}: ${p.align}, edge ${p.edge.toFixed(2)}, y ${p.y.toFixed(2)} radii.`;
+  }
+
+  // The inspector's circle fields: blank at the layout's position.
+  paintCircle() {
+    const o = this.circles[this.tube];
+    for (const [id, field, blank] of [['#c-cdx', 'dx', '0.000'], ['#c-cdy', 'dy', '0.000'], ['#c-csize', 'scale', '1.000']]) {
+      const input = this.panel.querySelector(id);
+      input.value = o ? o[field] ?? (field === 'scale' ? 1 : 0) : '';
+      input.placeholder = blank;
+    }
+    const m = this.offsetOf(this.tube);
+    this.panel.querySelector('#c-cnote').textContent =
+      `${this.tube || 'COTI'}: moved ${m.dx.toFixed(3)} right, ${m.dy.toFixed(3)} up screen heights, size x${m.scale.toFixed(3)}.`;
   }
 
   // A field of the selected text's block from the inspector; blank or 'default' removes it, so the rule decides.
@@ -546,7 +608,8 @@ export class CotiViewer {
     const p = this.host.preview[this.aspect];
     const W = p.width;
     const H = p.height;
-    return p.circles.filter(k => this.visible[k.label] !== false).map(k => {
+    return p.circles.filter(k => this.visible[k.label] !== false).map(raw => {
+      const k = this.shifted(raw);
       const r = textRect(k, this.placement(k.label), W / H, this.host.textRule);
       return { circle: k, text: { x: r.x * W, y: (1 - r.y - r.h) * H, w: r.w * W, h: r.h * H } };
     });
@@ -578,6 +641,14 @@ export class CotiViewer {
       if (hit?.kind === 'text' && this.host.tabs.length) {
         this.drag = { x, y, from: this.placement(hit.label) };
         this.screen.setPointerCapture(e.pointerId);
+      } else if (hit?.kind === 'coti' && this.host.tabs.length) {
+        // Dragging a circle moves it, and its text with it, from where it sat when pressed. Its rim, the handle drawn
+        // on the selected one, resizes it instead.
+        const k = this.circleOf(hit.label);
+        const from = Math.hypot(x - k.u * this.host.preview[this.aspect].width, y - (1 - k.v) * this.host.preview[this.aspect].height);
+        const rim = k.r * this.host.preview[this.aspect].height;
+        this.drag = { x, y, circle: this.offsetOf(hit.label), resize: from > rim * 0.8 ? { from, k } : null };
+        this.screen.setPointerCapture(e.pointerId);
       }
     });
 
@@ -585,7 +656,20 @@ export class CotiViewer {
       const [x, y] = at(e);
       if (!this.drag) {
         const hit = this.hitScreen(x, y);
-        this.screen.style.cursor = hit?.kind === 'text' ? 'move' : hit ? 'pointer' : 'default';
+        this.screen.style.cursor = hit && this.host.tabs.length ? 'move' : hit ? 'pointer' : 'default';
+        return;
+      }
+      if (this.drag.circle) {
+        const p = this.host.preview[this.aspect];
+        if (this.drag.resize) {
+          // The radius follows the pointer's distance from the circle's centre.
+          const d = Math.hypot(x - this.drag.resize.k.u * p.width, y - (1 - this.drag.resize.k.v) * p.height);
+          this.setCircle(this.tube, this.drag.circle.dx, this.drag.circle.dy, this.drag.circle.scale * d / this.drag.resize.from);
+          return;
+        }
+        // A pixel is 1 / H screen heights, and rows run down.
+        const H = p.height;
+        this.setCircle(this.tube, this.drag.circle.dx + (x - this.drag.x) / H, this.drag.circle.dy - (y - this.drag.y) / H);
         return;
       }
       // Canvas pixels to radii: a pixel is 1 / H screen heights, and rows run down.
@@ -623,6 +707,13 @@ export class CotiViewer {
       g.lineWidth = on ? 6 : 3;
       g.strokeStyle = on ? '#d9772a' : '#9aa5b4';
       g.stroke();
+      if (on && this.host.tabs.length) {
+        // The resize handle, on the rim at three o'clock.
+        g.beginPath();
+        g.arc(k.u * W + k.r * H, (1 - k.v) * H, 14, 0, Math.PI * 2);
+        g.fillStyle = '#d9772a';
+        g.fill();
+      }
     }
 
     // White letters on black: adding the image leaves only the letters.
@@ -774,13 +865,25 @@ export class CotiViewer {
   // by where it places the text, as the save trims it to what differs from the rule.
   isDirty() {
     const placed = (texts, l) => JSON.stringify(this.placement(l, texts));
+    const moved = (circles, l) => JSON.stringify(circles[l] ? this.offsetIn(circles[l]) : null);
     return this.labels().some(l => JSON.stringify(this.mounts[l]) !== JSON.stringify(this.original[l])
+      || moved(this.circles, l) !== moved(this.originalCircles, l)
       || placed(this.texts, l) !== placed(this.originalTexts, l));
   }
 
   getMounts() { return structuredClone(this.mounts); }
 
   getTexts() { return structuredClone(this.texts); }
+
+  getCircles() { return structuredClone(this.circles); }
+
+  // An offset as saved: snapped, and null when it moves nothing.
+  offsetIn(o) {
+    const dx = snapOffset(o.dx ?? 0);
+    const dy = snapOffset(o.dy ?? 0);
+    const scale = snapScale(o.scale ?? 1);
+    return dx === 0 && dy === 0 && scale === 1 ? null : { dx, dy, scale };
+  }
 
   buildPanel() {
     this.panel.innerHTML = `
@@ -816,6 +919,24 @@ export class CotiViewer {
         <div class="coti-readout" id="c-tnote"></div>
         <div class="coti-readout" style="text-align:left">
           Drag the text in the screen, or use the arrow keys (Shift for 0.1). Blank fields follow the rule.
+        </div>
+      </div>
+
+      <div class="coti-sec coti-edit coti-forcoti">
+        <div class="coti-sec-h">Circle <span class="coti-unit">screen heights, size x</span></div>
+        <div class="coti-field"><span class="coti-lab">Right</span>
+          <input type="number" step="0.005" id="c-cdx" class="coti-select"></div>
+        <div class="coti-field"><span class="coti-lab">Up</span>
+          <input type="number" step="0.005" id="c-cdy" class="coti-select"></div>
+        <div class="coti-field"><span class="coti-lab">Size</span>
+          <input type="number" step="0.01" id="c-csize" class="coti-select"></div>
+        <div class="coti-frame" style="margin-top:7px; grid-template-columns:1fr">
+          <button id="c-creset">Reset to default</button>
+        </div>
+        <div class="coti-readout" id="c-cnote"></div>
+        <div class="coti-readout" style="text-align:left">
+          Drag the circle in the screen, or its rim to resize it, or type values. The text follows its circle; the tube
+          model stays put. Blank fields keep the layout's circle. Size is a multiplier, 0.5 to 1.5.
         </div>
       </div>
 
@@ -913,6 +1034,13 @@ export class CotiViewer {
       const input = this.panel.querySelector(id);
       input.onchange = () => this.setText(field, input.value === '' ? '' : +input.value);
     }
+    for (const id of ['#c-cdx', '#c-cdy', '#c-csize']) {
+      this.panel.querySelector(id).onchange = () => {
+        const v = (id, blank) => this.panel.querySelector(id).value === '' ? blank : +this.panel.querySelector(id).value;
+        this.setCircle(this.tube, v('#c-cdx', 0), v('#c-cdy', 0), v('#c-csize', 1));
+      };
+    }
+    this.panel.querySelector('#c-creset').onclick = () => this.setCircle(this.tube, 0, 0, 1);
     this.panel.querySelector('#c-treset').onclick = () => {
       if (!this.host.tabs.length) return;
       this.texts[this.tube] = null;

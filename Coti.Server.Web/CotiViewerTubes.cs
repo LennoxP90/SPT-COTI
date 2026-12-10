@@ -51,6 +51,18 @@ public static class CotiViewerTubes
       t => CotiTextBlockDto.FromShared(device.Tubes!.TryGetValue(t.Label, out var tube) ? tube?.Text : null));
   }
 
+  /// <summary>Each tube's circle offset as the file holds it, null where the circle sits at the layout's position.</summary>
+  public static Dictionary<string, CotiCircleBlockDto?> Circles(CotiDeviceFile device)
+  {
+    var layout = LayoutOf(device);
+
+    return layout is null
+      ? new Dictionary<string, CotiCircleBlockDto?> { [V1Tube] = null }
+      : layout.Tubes.ToDictionary(
+        t => t.Label,
+        t => CotiCircleBlockDto.FromShared(device.Tubes!.TryGetValue(t.Label, out var tube) ? tube?.Circle : null));
+  }
+
   /// <summary>
   /// The text rule's numbers, so the viewer places and drags each copy as CotiDisplayLayout.TryRect does without
   /// restating them.

@@ -391,6 +391,7 @@
     ["home"] = CotiViewerTubes.Home(device),
     ["tubes"] = CotiViewerTubes.Mounts(device),
     ["texts"] = CotiViewerTubes.Texts(device),
+    ["circles"] = CotiViewerTubes.Circles(device),
     ["tabs"] = CotiViewerTubes.Tabs(device),
     ["preview"] = CotiViewerTubes.Preview(device),
     ["textImage"] = text?.Url,
@@ -485,6 +486,14 @@
       ?.ToDictionary(t => t.Key, t => t.Value?.ToShared());
   }
 
+  /// <summary>The viewer's circle offsets by tube label, null where the circle sits at the layout's position.</summary>
+  private async Task<Dictionary<string, CotiCircleBlock?>?> ReadCircles()
+  {
+    var json = await module!.InvokeAsync<string>("getCircles");
+    return JsonSerializer.Deserialize<Dictionary<string, CotiCircleBlockDto?>>(json, JsonOpts)
+      ?.ToDictionary(c => c.Key, c => c.Value?.ToShared());
+  }
+
   /// <summary>
   /// Shows the device under another layout without saving it. A layout other than the file's own gets its home tube
   /// and partner seeded when unposed, the home from the pose the editor holds for the current type's home and the
@@ -538,6 +547,7 @@
 
     var mounts = await ReadMounts();
     var texts = await ReadTexts();
+    var circles = await ReadCircles();
     var found = CurrentDeviceFile;
 
     if (found is null)
@@ -550,7 +560,7 @@
     var layout = LayoutNamed(type);
 
     // A file without a layout is saved only once a type is picked.
-    if (mounts is null || texts is null || layout is null)
+    if (mounts is null || texts is null || circles is null || layout is null)
     {
       message = "Could not read the edited mount.";
       severity = Severity.Error;
@@ -561,7 +571,8 @@
     // rewritten from its home tube, and each text block keeps only what differs from the rule.
     var device = CotiTubeUpgrade.WithLayout(
       found, layout, mounts.ToDictionary(m => m.Key, m => CotiMountRounding.Round(m.Value)),
-      layout.Tubes.ToDictionary(t => t.Label, t => CotiDisplayLayout.Trim(texts.GetValueOrDefault(t.Label), t.Label)));
+      layout.Tubes.ToDictionary(t => t.Label, t => CotiDisplayLayout.Trim(texts.GetValueOrDefault(t.Label), t.Label)),
+      layout.Tubes.ToDictionary(t => t.Label, t => CotiCircles.TrimOffset(circles.GetValueOrDefault(t.Label))));
     var newSlots = type != TypeOf(found);
 
     // Saving makes this device a seed donor for its family, so its mask becomes the starting
