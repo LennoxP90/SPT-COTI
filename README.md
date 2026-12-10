@@ -84,6 +84,24 @@ up switches off that pod's COTIs while the other stays lit.
 **Before going back to an older COTI**, or to an older single-tube addon file, take the extra COTIs
 off. COTIs in ECOTI L, OR or OL are lost after one saved raid, with no error.
 
+## Moving and resizing the circles (3.7.0)
+
+Each tube's circle can be moved and resized on its own, per goggle. Open **SIC -> ECOTI -> Mount editor**, pick the goggle
+and look at the game-sized screen in the corner of the view.
+
+1. Click a circle in the screen to select it, then drag it. The text inside it follows. The tube model in the 3D view does
+   not move.
+2. Drag the handle on the selected circle's rim to resize it. Or type values in the inspector's **Circle** section:
+   **Right** and **Up** in screen heights (0.1 is a tenth of the screen's height), and **Size**, a multiplier (1 is the
+   default). Blank means the default.
+3. **Reset to default** puts the circle back. A circle moves at most half a screen height each way and is sized from 0.5
+   to 1.5 times the default.
+4. Press **Save**. A raid already running takes the change; otherwise it applies in the next raid.
+
+A goggle you never touch looks exactly as before. The move is the same distance on 16:9, 16:10 and 21:9. A goggle with
+one circle keeps its mask. An older COTI ignores the change and draws the circles at the default places, and a goggle
+saved from an older mount editor loses it.
+
 ## TR-1 thermal sight riser (SPT 4.1)
 
 A second device, for the rifle rather than the goggles: the TR-1, a riser that goes on the top rail under a red dot or
