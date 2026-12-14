@@ -1,41 +1,88 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The version axis is SptTarget, NOT TargetFramework.
+
+    It used to be TargetFramework, because 4.0 is net9.0 and 4.1 is net10.0 and that was enough to
+    tell them apart. SPT 5.0 is also net10.0, so it is not enough any more: the target framework
+    stopped identifying the SPT generation the moment a second one shared it. Build once per
+    target instead of multi-targeting:
+
+      dotnet build Coti.Server -c Release                      # 4.1, the default
+      dotnet build Coti.Server -c Release /p:SptTarget=5.0
+
+    bin is split per target. obj is NOT, so switching targets re-restores and recompiles rather
+    than reusing a cached build. That is correct, only slower, and it is the price of two targets
+    sharing a TFM.
+  -->
 
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
     <OutputType>Library</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <SptTarget Condition="'$(SptTarget)' == ''">4.1</SptTarget>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="..\Coti.Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!--
+    Per-target defaults. Each may be overridden on the command line; SptRef41Dir is deliberately
+    empty so 4.1 resolves from NuGet unless someone points it at an install.
+  -->
   <PropertyGroup>
-    <SptRef40Dir>F:\Games\SPT-4.0\Clean\SPT</SptRef40Dir>
-    <SptRef41Dir></SptRef41Dir>
+    <SptRef40Dir Condition="'$(SptRef40Dir)' == ''">F:\Games\SPT-4.0\Clean\SPT</SptRef40Dir>
+    <SptRef50Dir Condition="'$(SptRef50Dir)' == ''"></SptRef50Dir>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net9.0'">
+  <!-- SPT 4.0 is frozen: still described here, not built by default, 2.0.2 is its last release. -->
+  <PropertyGroup Condition="'$(SptTarget)' == '4.0'">
+    <TargetFramework>net9.0</TargetFramework>
     <DefineConstants>$(DefineConstants);SPT40</DefineConstants>
     <SptRefDir>$(SptRef40Dir)</SptRefDir>
     <SptPackageVersion>4.0.13</SptPackageVersion>
     <SptPackageId>SPTarkov.Server.Core</SptPackageId>
+    <BaseOutputPath>bin\spt-4.0\</BaseOutputPath>
+    <CotiDist>$(MSBuildProjectDirectory)\..\dist\$(Configuration)\spt-4.0\SPT\user\mods\LennoxP90-COTI</CotiDist>
     <SptReflectionPackageId>SPTarkov.Reflection</SptReflectionPackageId>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+  <PropertyGroup Condition="'$(SptTarget)' == '4.1'">
+    <TargetFramework>net10.0</TargetFramework>
     <DefineConstants>$(DefineConstants);SPT41</DefineConstants>
     <SptRefDir>$(SptRef41Dir)</SptRefDir>
     <SptPackageVersion>4.1.3</SptPackageVersion>
     <SptPackageId>SPTushonka.Server.Core</SptPackageId>
     <SptReflectionPackageId>SPTushonka.Reflection</SptReflectionPackageId>
+    <BaseOutputPath>bin\spt-4.1\</BaseOutputPath>
+    <CotiDist>$(MSBuildProjectDirectory)\..\dist\$(Configuration)\spt-4.1\SPT_Runtime\user\mods\LennoxP90-COTI</CotiDist>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(SptTarget)' == '5.0'">
+    <TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);SPT50</DefineConstants>
+    <SptRefDir>$(SptRef50Dir)</SptRefDir>
+    <!-- The 5.0 Core is published only as pre-releases under SPTushonka.*, built from SP-Tushonka/server-csharp.
+         5.0.0-pre.202612031808 is commit 0208cf7, the API floor this mod is written against; every 5.0 Core
+         reports assembly version 5.0.0.0, so the loader's compile-time Core check cannot tell them apart. -->
+    <SptPackageVersion>5.0.0-pre.202612031808</SptPackageVersion>
+    <SptPackageId>SPTushonka.Server.Core</SptPackageId>
+    <SptReflectionPackageId>SPTushonka.Reflection</SptReflectionPackageId>
+    <BaseOutputPath>bin\spt-5.0\</BaseOutputPath>
+    <CotiDist>$(MSBuildProjectDirectory)\..\dist\$(Configuration)\spt-5.0\SPT_Runtime\user\mods\LennoxP90-COTI</CotiDist>
   </PropertyGroup>
 
   <PropertyGroup>
     <SptRefsPresent>false</SptRefsPresent>
     <SptRefsPresent Condition="Exists('$(SptRefDir)\SPTarkov.Server.Core.dll')">true</SptRefsPresent>
   </PropertyGroup>
+
+  <Target Name="CheckSptTarget" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(SptTarget)' != '4.0' AND '$(SptTarget)' != '4.1' AND '$(SptTarget)' != '5.0'"
+           Text="SptTarget must be 4.0, 4.1 or 5.0, but was '$(SptTarget)'." />
+
+  </Target>
 
   <ItemGroup Condition="'$(SptRefsPresent)' != 'true'">
     <PackageReference Include="$(SptPackageId)" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
@@ -69,11 +116,12 @@
     </Reference>
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' And '$(SptRefsPresent)' != 'true'">
+  <!-- The web half exists from 4.1 onward; 4.0's server has no Blazor landing page to add to. -->
+  <ItemGroup Condition="'$(SptTarget)' != '4.0' And '$(SptRefsPresent)' != 'true'">
     <PackageReference Include="SPTushonka.Server.Web" Version="$(SptPackageVersion)" ExcludeAssets="runtime" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' And '$(SptRefsPresent)' == 'true'">
+  <ItemGroup Condition="'$(SptTarget)' != '4.0' And '$(SptRefsPresent)' == 'true'">
     <Reference Include="SPTarkov.Server.Web">
       <HintPath>$(SptRefDir)\SPTarkov.Server.Web.dll</HintPath>
       <Private>false</Private>
@@ -82,9 +130,9 @@
 
   <Target Name="ReportSptRefs" BeforeTargets="ResolveAssemblyReferences">
     <Message Importance="high" Condition="'$(SptRefsPresent)' == 'true'"
-             Text="Coti.Server ($(TargetFramework)): referencing the install at $(SptRefDir)" />
+             Text="Coti.Server (SptTarget=$(SptTarget), $(TargetFramework)): referencing the install at $(SptRefDir)" />
     <Message Importance="high" Condition="'$(SptRefsPresent)' != 'true'"
-             Text="Coti.Server ($(TargetFramework)): no install at $(SptRefDir), using $(SptPackageId) $(SptPackageVersion) from NuGet" />
+             Text="Coti.Server (SptTarget=$(SptTarget), $(TargetFramework)): no install at $(SptRefDir), using $(SptPackageId) $(SptPackageVersion) from NuGet" />
   </Target>
 
   <Target Name="ValidateSptCoreFloor" BeforeTargets="ResolveAssemblyReferences" Condition="'$(SptRefsPresent)' == 'true'">
@@ -98,8 +146,8 @@
     </PropertyGroup>
 
     <Error
-        Condition="$([MSBuild]::VersionGreaterThan('$(SptCoreLocalVersion)', '$(SptPackageVersion)'))"
-        Text="Coti.Server ($(TargetFramework)): the local install at $(SptRefDir) carries SPTarkov.Server.Core $(SptCoreLocalVersion), above the declared floor SptPackageVersion=$(SptPackageVersion). Building against it as-is would silently raise the mod's real minimum server version, since ModValidator.ValidateCoreAssemblyReference throws out of the mod loader on any server below the compile-time Core. Either raise SptPackageVersion (and ModMetadata.cs's SptVersion) to $(SptCoreLocalVersion) as a deliberate decision, or point SptRefDir at an install at or below $(SptPackageVersion)." />
+        Condition="$([MSBuild]::VersionGreaterThan('$(SptCoreLocalVersion)', '$(SptPackageVersion.Split('-')[0])'))"
+        Text="Coti.Server (SptTarget=$(SptTarget)): the local install at $(SptRefDir) carries SPTarkov.Server.Core $(SptCoreLocalVersion), above the declared floor SptPackageVersion=$(SptPackageVersion). Building against it as-is would silently raise the mod's real minimum server version, since ModValidator.ValidateCoreAssemblyReference throws out of the mod loader on any server below the compile-time Core. Either raise SptPackageVersion (and ModMetadata.cs's SptVersion) to $(SptCoreLocalVersion) as a deliberate decision, or point SptRefDir at an install at or below $(SptPackageVersion)." />
   </Target>
 
   <ItemGroup>
@@ -111,17 +159,11 @@
     <Content Update="config\scope-rings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net9.0'">
-    <CotiDist>$(MSBuildProjectDirectory)\..\dist\$(Configuration)\spt-4.0\SPT\user\mods\LennoxP90-COTI</CotiDist>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
-    <CotiDist>$(MSBuildProjectDirectory)\..\dist\$(Configuration)\spt-4.1\SPT_Runtime\user\mods\LennoxP90-COTI</CotiDist>
-  </PropertyGroup>
-
-  <Target Name="StageCotiServer" AfterTargets="Build" Condition="'$(TargetFramework)' != ''">
+  <Target Name="StageCotiServer" AfterTargets="Build">
     <ItemGroup>
-      <CotiModelBundle Include="$(MSBuildProjectDirectory)\..\bundles\coti\**\*" Exclude="**\*.manifest" />
+      <CotiModelBundle Include="$(MSBuildProjectDirectory)\..\bundles\coti\**\*" Exclude="**\*.manifest" Condition="'$(SptTarget)' != '5.0'" />
+      <!-- SPT 5.0 runs EFT 1.3.5 on Unity 6000.5.7f1: its bundles are the Unity 6 builds. -->
+      <CotiModelBundle Include="$(MSBuildProjectDirectory)\..\bundles-u6\coti\**\*" Exclude="**\*.manifest" Condition="'$(SptTarget)' == '5.0'" />
     </ItemGroup>
 
     <Copy SourceFiles="@(CotiModelBundle)"
@@ -145,11 +187,11 @@
           DestinationFolder="$(CotiDist)\config"
           SkipUnchangedFiles="true" />
 
-    <!-- The thermal riser and scope rings are 4.1 only, so their deny lists are too. -->
+    <!-- The thermal riser and scope rings are not on 4.0, so their deny lists are not either. -->
     <Copy SourceFiles="config\riser-sights.json;config\scope-rings.json"
           DestinationFolder="$(CotiDist)\config"
           SkipUnchangedFiles="true"
-          Condition="'$(TargetFramework)' == 'net10.0'" />
+          Condition="'$(SptTarget)' != '4.0'" />
 
     <ItemGroup>
       <CotiHostFile Include="$(MSBuildProjectDirectory)\..\hosts\*.json" />

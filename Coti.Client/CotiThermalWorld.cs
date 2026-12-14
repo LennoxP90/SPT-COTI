@@ -26,6 +26,7 @@ namespace Coti.Client
     private const float ReflectedBodyMetres = 30f;
     private const int MaxDeviceLights = 32;
 
+    private static readonly int ClipId = Shader.PropertyToID( CotiRenderTypeTag.ClipProperty );
     private static readonly int HeatTempId = Shader.PropertyToID( "_CotiHeatTemp" );
     private static readonly int BulbsId = Shader.PropertyToID( "_CotiBulbs" );
     private static readonly int BulbCountId = Shader.PropertyToID( "_CotiBulbCount" );
@@ -34,13 +35,9 @@ namespace Coti.Client
     private static readonly int BulbAxesId = Shader.PropertyToID( "_CotiBulbAxes" );
     private static readonly int DimId = Shader.PropertyToID( "_CotiDim" );
     // EFT's rain on the player's own weapon and hands keeps a block of its own per material and re-applies it every
-    // frame while it rains, so COTI's values have to be in that block too. Private, so read by reflection.
-    private static readonly System.Reflection.FieldInfo RainBlockField =
-#if SPT40
-        HarmonyLib.AccessTools.Field( typeof( RainCondensator ), "materialPropertyBlock_0" );
-#else
-        HarmonyLib.AccessTools.Field( typeof( RainCondensator ), "_materialPropertyBlock" );
-#endif
+    // frame while it rains, so COTI's values have to be in that block too. Private, so read by reflection: a field
+    // under Mono, a property under il2cpp. Null when neither exists, and the rain block is then left alone.
+    private static readonly CotiMemberAccess RainBlockMember = RainBlockAccess();
     private const float DeviceRefreshSeconds = 10f;
     // The shader's arrays are MaxBulbs long, and a block fixes an array's length the first time it is set. Bulbs and Axes
     // are one renderer's heat boxes in its own space, filled just before they are written; WorldBoxes and WorldAxes a
@@ -129,7 +126,10 @@ namespace Coti.Client
 
       var world0 = Singleton<GameWorld>.Instantiated ? Singleton<GameWorld>.Instance : null;
       if( world0 != null && world0 == _world )
+      {
         CotiThermalTerrain.Update( camera, MeshMaterials );
+        CotiThermalOccluders.Update( camera );
+      }
 
       // Both thermal cameras call this; once a frame is enough.
       if( _frame == Time.frameCount )
@@ -230,10 +230,12 @@ namespace Coti.Client
       Prune( SpawnedLamps );
       Prune( SpawnedFires );
       _firstFrame = true;
+      CotiThermalOccluders.Begin();
       FindGlass();
       TagGlass( glass );
       TagParticleOnly();
       TagUntaggedMaterials();
+      CotiThermalOccluders.Prepare();
     }
 
     /// <summary>
@@ -328,10 +330,21 @@ namespace Coti.Client
         if( DecidedMaterials.TryGetValue( id, out var decided ) && decided == shaderId )
           continue;
         DecidedMaterials[id] = shaderId;
-        var tag = CotiRenderTypeTag.For( material.GetTag( "RenderType", false, "" ), queue, SolidMaterials.Contains( id ) );
+        var ownTag = material.GetTag( "RenderType", false, "" );
+        var tag = CotiRenderTypeTag.For( ownTag, queue, SolidMaterials.Contains( id ) );
         if( tag == null )
           continue;
-        material.SetOverrideTag( "RenderType", tag );
+        if( !EftCompat.SetRenderType( material, tag ) )
+        {
+          // Without SetOverrideTag the retag has no effect. A material whose own tag is already drawn (alpha-tested foliage
+          // declaring Opaque) is flagged for the heat shader to clip by alpha; a stand-in would only draw its renderers a
+          // second time every frame (every leaf card in view). Any other goes to the occluder stand-ins.
+          if( CotiRenderTypeTag.IsCutOutOfDrawn( ownTag, queue ) )
+            material.SetFloat( ClipId, 1f );
+          else
+            CotiThermalOccluders.Want( material, tag );
+          continue;
+        }
         tagged++;
       }
 
@@ -358,7 +371,7 @@ namespace Coti.Client
       {
         if( renderer == null || !renderer.enabled )
           continue;
-        renderer.GetSharedMaterials( Slots );
+        renderer.SharedMaterialsInto( Slots );
         var isParticles = renderer is ParticleSystemRenderer;
         if( !isParticles )
           foreach( var material in Slots )
@@ -405,11 +418,11 @@ namespace Coti.Client
       {
         if( particles == null )
           continue;
-        particles.GetSharedMaterials( Slots );
+        particles.SharedMaterialsInto( Slots );
         foreach( var material in Slots )
           if( material != null && DecidedParticleMaterials.Add( material.GetInstanceID() )
               && CotiRenderTypeTag.IsParticleOnly( true, MeshMaterials.Contains( material ) ) )
-            material.SetOverrideTag( "RenderType", CotiRenderTypeTag.ParticleOnly );
+            EftCompat.SetRenderType( material, CotiRenderTypeTag.ParticleOnly );
       }
     }
 
@@ -448,7 +461,7 @@ namespace Coti.Client
     {
       for( var i = 0; t != null && i < 2; i++, t = t.parent )
       {
-        t.GetComponents( Colliders );
+        t.ComponentsInto( Colliders );
         foreach( var collider in Colliders )
           if( collider != null && collider.enabled && !collider.isTrigger )
             return true;
@@ -461,8 +474,8 @@ namespace Coti.Client
       _glassMode = mode;
       var tag = CotiRenderTypeTag.GlassTag( mode );
       foreach( var material in Glass )
-        if( material != null )
-          material.SetOverrideTag( "RenderType", tag );
+        if( material != null && !EftCompat.SetRenderType( material, tag ) )
+          CotiThermalOccluders.Want( material, tag );
       _scopeGlassReflections = Plugin.Config.Image.ScopeGlassReflections;
       CotiScopeGlassTagger.Retag( CotiScopeGlass.Mode( mode, _scopeGlassReflections ), Glass );
     }
@@ -505,7 +518,7 @@ namespace Coti.Client
         bounds.Expand( 1f );
 
         // The bounds and size tests keep anything else under the prop out.
-        FirePropRoot( fire.transform ).GetComponentsInChildren( FoundRenderers );
+        FirePropRoot( fire.transform ).ChildrenInto( false, FoundRenderers );
         foreach( var renderer in FoundRenderers )
         {
           if( renderer.shadowCastingMode == ShadowCastingMode.ShadowsOnly )
@@ -636,7 +649,7 @@ namespace Coti.Client
     /// </summary>
     private static void HeatOtherSlots( Renderer renderer, HashSet<int> glowSlots, float? celsius, Vector4[] boxes, int count )
     {
-      renderer.GetSharedMaterials( Slots );
+      renderer.SharedMaterialsInto( Slots );
       var slots = Slots.Count;
       for( var i = 0; i < slots && slots > 1; i++ )
       {
@@ -740,8 +753,8 @@ namespace Coti.Client
         renderer.SetPropertyBlock( Block );
       }
 
-      renderer.GetSharedMaterials( Slots );
-      var slots = Slots.Count;
+      renderer.SharedMaterialsInto( Slots );
+      var slots = EftCompat.PerMaterialBlocks ? Slots.Count : 0;
       for( var i = 0; i < slots; i++ )
       {
         Block.Clear();
@@ -768,9 +781,25 @@ namespace Coti.Client
 
     private static MaterialPropertyBlock RainBlockOf( Renderer renderer )
     {
-      return RainBlockField != null && renderer.TryGetComponent<RainCondensator>( out var rain )
-          ? RainBlockField.GetValue( rain ) as MaterialPropertyBlock
+      return RainBlockMember != null && renderer.TryGetComponent<RainCondensator>( out var rain )
+          ? RainBlockMember.Get( rain ) as MaterialPropertyBlock
           : null;
+    }
+
+    private static CotiMemberAccess RainBlockAccess()
+    {
+      try
+      {
+#if SPT40
+        return CotiMemberAccess.Named( typeof( RainCondensator ), "materialPropertyBlock_0", "RainCondensator" );
+#else
+        return CotiMemberAccess.Named( typeof( RainCondensator ), "_materialPropertyBlock", "RainCondensator" );
+#endif
+      }
+      catch( System.InvalidOperationException )
+      {
+        return null;
+      }
     }
 
     // A weapon light's parts, found once: its hierarchy is fixed while it exists. No vanilla tactical device has a slot
@@ -790,7 +819,7 @@ namespace Coti.Client
       internal Device( TacticalComboVisualController controller )
       {
         Controller = controller;
-        controller.GetComponentsInChildren( true, FoundRenderers );
+        controller.ChildrenInto( true, FoundRenderers );
         foreach( var renderer in FoundRenderers )
           if( !( renderer is ParticleSystemRenderer ) )
             Renderers.Add( renderer );
@@ -800,11 +829,11 @@ namespace Coti.Client
             foreach( var renderer in lod.renderers )
               if( renderer != null )
                 Lods.Add( renderer );
-        controller.GetComponentsInChildren( true, FoundInfrared );
-        controller.GetComponentsInChildren( true, FoundLights );
+        controller.ChildrenInto( true, FoundInfrared );
+        controller.ChildrenInto( true, FoundLights );
         foreach( var light in FoundLights )
           if( Lights.Count < MaxDeviceLights && light.type == LightType.Spot && !IsInfrared( light )
-              && light.GetComponentInParent<LaserBeam>( true ) == null )
+              && light.InParent<LaserBeam>( true ) == null )
             Lights.Add( light );
       }
 
@@ -942,7 +971,7 @@ namespace Coti.Client
     // How far along a direction a renderer's mesh reaches: the farthest corner of its own bounds, in the world.
     private static float FrontAlong( Renderer renderer, Vector3 axis )
     {
-      var bounds = renderer.localBounds;
+      var bounds = EftCompat.LocalBounds( renderer );
       var toWorld = renderer.localToWorldMatrix;
       var farthest = float.MinValue;
       for( var i = 0; i < 8; i++ )
@@ -1066,7 +1095,7 @@ namespace Coti.Client
       if( Skins.TryGetValue( player, out var skin ) && skin.Whole() )
         return skin;
       skin = new Skin();
-      player.GetComponentsInChildren( true, FoundHotObjects );
+      player.ChildrenInto( true, FoundHotObjects );
       foreach( var hot in FoundHotObjects )
       {
         if( hot.GetComponentInParent<LoddedSkin>() == null )
@@ -1126,8 +1155,8 @@ namespace Coti.Client
       _bodies = bodies;
       if( bodies > 0 )
       {
-        _capsuleBuffer.SetData( Capsules, 0, 0, bodies * CotiCapsuleBounds.CapsulesPerBody * 2 );
-        _bodyBuffer.SetData( Bodies, 0, 0, bodies );
+        _capsuleBuffer.Upload( Capsules, bodies * CotiCapsuleBounds.CapsulesPerBody * 2 );
+        _bodyBuffer.Upload( Bodies, bodies );
       }
       Shader.SetGlobalFloat( BodyCountId, bodies );
     }

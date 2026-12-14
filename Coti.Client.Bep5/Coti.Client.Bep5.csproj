@@ -1,13 +1,28 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The BepInEx 5 / Mono client, for SPT 4.0 and 4.1.
+
+    Carries no source of its own beyond Bootstrap.cs: everything else is source-linked from
+    ..\Coti.Client, which is shared with Coti.Client.Bep6. The two generations share no reference
+    at all - this one resolves the game from a Mono install's EscapeFromTarkov_Data\Managed, the
+    other from BepInEx\interop - which is why they are separate projects rather than one project
+    with conditional reference blocks.
+
+    AssemblyName stays Coti.Client so the plugin identity, the BepInEx GUID and every dist path
+    are unchanged by the split.
+  -->
 
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>Coti.Client</AssemblyName>
-    <Description>ECOTI client plugin - F12 config, thermal circles, headless no-op</Description>
+    <RootNamespace>Coti.Client</RootNamespace>
+    <Description>ECOTI client plugin (BepInEx 5) - F12 config, runtime mask generation, headless no-op</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Nullable>annotations</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
@@ -18,6 +33,10 @@
     <SptTarget Condition="'$(SptTarget)' == ''">4.1</SptTarget>
   </PropertyGroup>
 
+  <!--
+    SPT 4.0 is frozen: the configuration stays so the tree still describes it, but nothing builds
+    it by default and 2.0.2 stands as its last release.
+  -->
   <PropertyGroup Condition="'$(SptTarget)' == '4.0'">
     <DefineConstants>$(DefineConstants);SPT40</DefineConstants>
     <SptRoot Condition="'$(SptRoot)' == ''">F:\Games\SPT-4.0\Clean</SptRoot>
@@ -40,11 +59,34 @@
 
   <Target Name="CheckEftRefs" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(SptTarget)' != '4.0' AND '$(SptTarget)' != '4.1'"
-           Text="SptTarget must be 4.0 or 4.1, but was '$(SptTarget)'. Build with /p:SptTarget=4.0 or /p:SptTarget=4.1." />
+           Text="SptTarget must be 4.0 or 4.1 for the BepInEx 5 client, but was '$(SptTarget)'. SPT 5.0 builds from Coti.Client.Bep6." />
 
     <Error Condition="!Exists('$(SptManaged)\Assembly-CSharp.dll')"
            Text="EFT assemblies not found at $(SptManaged) for SptTarget=$(SptTarget). Set SptRoot to that install." />
   </Target>
+
+  <!--
+    The patching namespace is the one thing that differs between the generations inside the shared
+    source, so it is declared here rather than in a using line 12 files would have to conditional.
+  -->
+  <ItemGroup>
+    <Using Include="SPT.Reflection.Patching" />
+    <Using Include="SPT.Common.Http.RequestHandler" Alias="CotiRequestHandler" />
+    <!-- The delegate type the game's methods declare; see EftCompat.ToGameAction. -->
+    <Using Include="System.Action" Alias="GameAction" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="obj\**;bin\**" />
+    <!--
+      The Stj policy file is excluded because System.Text.Json is not in net472 and this line does
+      not need it: the serialiser policy half it compiles is CotiJsonPolicy.Newtonsoft.cs.
+    -->
+    <Compile Include="..\Coti.Client\**\*.cs"
+             Exclude="..\Coti.Client\obj\**;..\Coti.Client\bin\**;..\Coti.Client\CotiJsonPolicy.Stj.cs"
+             Link="Client\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Coti.Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="BepInEx.Core" Version="5.*" />
@@ -139,32 +181,27 @@
     </Reference>
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\Coti.Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
-  </ItemGroup>
-
-  <!-- The in-game editor (pose tuner, mask panel, inspect button) is in the 4.0 build only; the web viewer at
-       /coti/model is the editor everywhere else. Removed here rather than #if'd inside the files, because Coti.Tests
-       links several of them and defines no SPT symbol. -->
+  <!-- The in-game editor is in the 4.0 build only; the web viewer at /coti/model is the editor everywhere else
+       (the design notes). -->
   <ItemGroup Condition="'$(SptTarget)' != '4.0'">
-    <Compile Remove="CotiTunerPanel.cs" />
-    <Compile Remove="CotiMaskPanel.cs" />
-    <Compile Remove="CotiMaskNudge.cs" />
-    <Compile Remove="CotiDpad.cs" />
-    <Compile Remove="CotiAnchorAdvisor.cs" />
-    <Compile Remove="CotiPoseTuner.cs" />
-    <Compile Remove="CotiTunerPreview.cs" />
-    <Compile Remove="CotiInspectButton.cs" />
-    <Compile Remove="CotiUiBlocker.cs" />
-    <Compile Remove="CotiGuiFill.cs" />
-    <Compile Remove="CotiOrbitMath.cs" />
-    <Compile Remove="CotiLayerMask.cs" />
-    <Compile Remove="CotiPublishReport.cs" />
-    <Compile Remove="Dev\CotiInspectButtonProbe.cs" />
+    <Compile Remove="..\Coti.Client\CotiTunerPanel.cs" />
+    <Compile Remove="..\Coti.Client\CotiMaskPanel.cs" />
+    <Compile Remove="..\Coti.Client\CotiMaskNudge.cs" />
+    <Compile Remove="..\Coti.Client\CotiDpad.cs" />
+    <Compile Remove="..\Coti.Client\CotiAnchorAdvisor.cs" />
+    <Compile Remove="..\Coti.Client\CotiPoseTuner.cs" />
+    <Compile Remove="..\Coti.Client\CotiTunerPreview.cs" />
+    <Compile Remove="..\Coti.Client\CotiInspectButton.cs" />
+    <Compile Remove="..\Coti.Client\CotiUiBlocker.cs" />
+    <Compile Remove="..\Coti.Client\CotiGuiFill.cs" />
+    <Compile Remove="..\Coti.Client\CotiOrbitMath.cs" />
+    <Compile Remove="..\Coti.Client\CotiLayerMask.cs" />
+    <Compile Remove="..\Coti.Client\CotiPublishReport.cs" />
+    <Compile Remove="..\Coti.Client\Dev\CotiInspectButtonProbe.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Assets\slot_mod_coti.png" />
+    <EmbeddedResource Include="..\Coti.Client\Assets\slot_mod_coti.png" Link="Assets\slot_mod_coti.png" />
 
     <EmbeddedResource Include="..\hosts\*.json" Link="Hosts\%(Filename)%(Extension)" />
   </ItemGroup>

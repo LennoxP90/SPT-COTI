@@ -1,7 +1,8 @@
 # COTI - Clip-On Thermal Imager
 
-A clip-on thermal imager for **SPT 4.1** (3.3.2) and **SPT 4.0** (2.1.0, expected to be the last release of that line).
-It clamps to the objective of a night vision device and
+A clip-on thermal imager for **SPT 5.0** (4.0.0), **SPT 4.1** (3.7.x) and **SPT 4.0** (2.1.0, expected to be the last
+release of that line). 4.0.0 is a new line for SPT 5.0 only; see [Moving to SPT 5.0](#moving-to-spt-50-400) before you
+copy anything over. It clamps to the objective of a night vision device and
 injects a thermal overlay **into the tube's circle**, so heat signatures stand out while the night
 vision image shows through everywhere else - the way a real fused clip-on works, rather than
 replacing your view with a thermal one.
@@ -84,7 +85,7 @@ up switches off that pod's COTIs while the other stays lit.
 **Before going back to an older COTI**, or to an older single-tube addon file, take the extra COTIs
 off. COTIs in ECOTI L, OR or OL are lost after one saved raid, with no error.
 
-## Moving and resizing the circles (3.7.0)
+## Moving and resizing the circles (3.7.0 and 4.0.0)
 
 Each tube's circle can be moved and resized on its own, per goggle. Open **SIC -> ECOTI -> Mount editor**, pick the goggle
 and look at the game-sized screen in the corner of the view.
@@ -98,11 +99,18 @@ and look at the game-sized screen in the corner of the view.
    to 1.5 times the default.
 4. Press **Save**. A raid already running takes the change; otherwise it applies in the next raid.
 
+![The mount editor with the circles moved and the second one enlarged](media/370-editor-after.jpg)
+
+In game, the same GPNVG-18 with its default circles, then with the outer pair spread and one circle enlarged:
+
+![Default circles](media/370-ingame-default.jpg)
+![Spread circles](media/370-ingame-spread.jpg)
+
 A goggle you never touch looks exactly as before. The move is the same distance on 16:9, 16:10 and 21:9. A goggle with
 one circle keeps its mask. An older COTI ignores the change and draws the circles at the default places, and a goggle
 saved from an older mount editor loses it.
 
-## TR-1 thermal sight riser (SPT 4.1)
+## TR-1 thermal sight riser (SPT 4.1 and 5.0)
 
 A second device, for the rifle rather than the goggles: the TR-1, a riser that goes on the top rail under a red dot or
 holographic sight and draws the heat inside that sight's own window. No goggles needed. It comes in black and tan.
@@ -127,7 +135,7 @@ holographic sight and draws the heat inside that sight's own window. No goggles 
   bots dressed by Acid's Progressive Bot System.
 - **Bots** that carry one never use it as a flashlight; they use their real light, or none.
 
-## TSR thermal scope rings (SPT 4.1)
+## TSR thermal scope rings (SPT 4.1 and 5.0)
 
 A one-piece scope ring mount with the thermal unit built into a housing on its side, for magnified scopes. It feeds
 its thermal image into the scope it holds, magnified with it. One model per ring size, each in black and tan:
@@ -142,6 +150,10 @@ its thermal image into the scope it holds, magnified with it. One model per ring
   scopes, other mods' riflescopes of its size included. Its top rails take red dots, and a red dot there draws the
   TSR's heat too. A TR-1 cannot go on a TSR. A server owner can take any scope that does not sit right in it on the
   ECOTI **Thermal Scope Ring Compatibility** page.
+- **Footprint.** TSR-1 and TSR-2 inherit a one-row footprint modifier from the ring mount they are built on, so a gun
+  carrying one is a row taller in the grid; TSR-3 has none. A server owner can drop it on the ECOTI page (**Thermal scope
+  rings**) or in `config/config.json` (`riser.rings.dropExtraSize`, off by default); restart the server and relaunch the
+  client after changing it.
 - **The same controls.** `Shift+N` powers it, `Alt+N` switches the mode, and it shows the same boot and mode messages
   in the scope, with a green LED on the back that other players see. While it is off, the scope shows the plain
   picture; the goggle COTI never draws inside it.
@@ -151,9 +163,25 @@ its thermal image into the scope it holds, magnified with it. One model per ring
 - **Where to get one.** Peacekeeper sells all six at loyalty level 3 for $1,750, three of each. They also turn up
   wherever night vision spawns, as often together as the TR-1, and now and then on a bot's rifle.
 
+## Moving to SPT 5.0 (4.0.0)
+
+4.0.0 is built for SPT 5.0 only, and 3.7.x for 4.1 only; stay on 3.7.x if you run 4.1. A 5.0 install takes the new archive,
+not a copy of the 3.x files.
+
+- **Carries over:** the mod id, the item ids, the device files (the same format on both lines, including each tube's
+  circle) and the meaning of every `config/config.json` setting.
+- **Does not:** the 3.x client plugin and server files, and the 4.1 bundles.
+- **Added in 4.0.0:** per-tube circle position and size in the mount editor, `riser.rings.dropExtraSize` (TSR-1 and TSR-2
+  stop adding a row to the gun's grid; off by default, restart the server after changing it), and heat that shows through
+  foliage.
+- **Checked on 5.0:** circle and foliage frame times (the same median as the previous build) and heat through foliage on
+  one map. **Not checked yet:** the mount editor on 5.0, the footprint setting's grid size, foliage on a second map and a
+  Fika peer. The dead body outline report (Forge issue 11) is open.
+
 ## Requirements
 
-- **SPT 4.1 or 4.0.** 4.1 takes the 3.x line, 4.0 the 2.x line; 2.1.0 is expected to be the last for 4.0.
+- **SPT 5.0, 4.1 or 4.0.** 5.0 takes the 4.x line, 4.1 the 3.x line, 4.0 the 2.x line; 2.1.0 is expected to be the last
+  for 4.0.
 - **Borkel's Realistic NVGs - recommended, not required.** Nothing here depends on it. It is
   recommended because it gives night vision the masked, feathered tube the overlay is designed to sit
   inside; on vanilla night vision the effect still works but sits in a plainer picture. The circles
@@ -162,53 +190,31 @@ its thermal image into the scope it holds, magnified with it. One model per ring
 
 ## Installing
 
-Server half → `SPT_Runtime/user/mods/LennoxP90-COTI/` (4.1) or `SPT/user/mods/LennoxP90-COTI/` (4.0)
-Client half → `BepInEx/plugins/LennoxP90-COTI/` (same path on both versions)
+Server half → `SPT_Runtime/user/mods/LennoxP90-COTI/` (5.0 and 4.1) or `SPT/user/mods/LennoxP90-COTI/` (4.0)
+Client half → `BepInEx/plugins/LennoxP90-COTI/` (same path on every version)
 
-Both halves are needed on either version: the server registers the item, its slot on each night
+Open the archive with 7-Zip and drag all of its contents into your SPT folder. Both halves are needed on every version: the server registers the item, its slot on each night
 vision device, and the trader offer; the client does the rendering.
 
 ## Building
 
-Building the server half needs reference assemblies from **both** an SPT 4.0 install and an SPT 4.1
-install - it targets both `net9.0` and `net10.0` and validates both reference sets up front:
+One tree builds each SPT generation; choose it with `-p:SptTarget` (`4.1` default, `5.0`). Full commands are in
+`docs/BUILDING.md`. In short:
 
 ```
-dotnet build Coti.Server -c Release -p:SptRef40Dir=<path to your SPT 4.0 install> -p:SptRef41Dir=<path to your SPT 4.1 install>
+dotnet build Coti.Client.Bep5 -c Release                              # 4.1 client
+dotnet build Coti.Server -c Release                                   # 4.1 server
+dotnet build Coti.Server.Web -c Release                               # 4.1 web pages
+dotnet build Coti.Client.Bep6 -c Release                              # 5.0 client
+dotnet build Coti.Server -c Release -p:SptTarget=5.0                  # Core from NuGet, no game install needed
+dotnet build Coti.Server.Web -c Release -p:SptTarget=5.0
 ```
 
-If you only have one install, build just that target framework instead of failing on the other:
-
-```
-dotnet build Coti.Server -c Release -f net10.0
-```
-
-The client half builds against a live game install and takes the SPT generation as a property.
-Both client builds are `net472`, so MSBuild cannot multi-target them - build the project twice,
-once per version:
-
-```
-msbuild Coti.Client\Coti.Client.csproj -p:Configuration=Release -p:SptTarget=4.1
-msbuild Coti.Client\Coti.Client.csproj -p:Configuration=Release -p:SptTarget=4.0
-```
-
-`SptTarget` defaults to `4.1` if omitted. `SptRoot` defaults sensibly for each target
-(`F:\Games\SPT-4.1\SPT-4.1-client` and `F:\Games\SPT-4.0\Clean` respectively) but can be overridden:
-
-```
-msbuild Coti.Client\Coti.Client.csproj -p:Configuration=Release -p:SptTarget=4.0 -p:SptRoot=<path to your SPT 4.0 client>
-```
-
-`SptRoot` is the folder holding `EscapeFromTarkov.exe`; the client half references the game's
-assemblies from `EscapeFromTarkov_Data\Managed` and `BepInEx\plugins\spt` beneath it. The two
-builds compile different `#if` paths against different, differently-obfuscated game assemblies - their
-output DLLs are never byte-identical, and the build stages each one into its own
-`spt-4.0`/`spt-4.1` root so one target can never overwrite the other.
-
-Both projects stage themselves into `dist\<Configuration>\spt-4.0\` and `dist\<Configuration>\spt-4.1\`,
-laid out so the contents of each drop straight into the matching SPT folder. `bundles\` holds the
-prebuilt Unity artifacts; the Unity project that produces them is not part of this repository, since
-the model it embeds is licensed rather than free.
+The client builds against a live game install (`-p:SptRoot=<folder holding EscapeFromTarkov.exe>`; for 5.0 it must
+have been launched once so BepInEx has generated its interop assemblies). Each target stages into
+`dist\<Configuration>\spt-4.1\` or `spt-5.0\`, laid out so the contents drop straight into the matching SPT folder.
+`bundles\` (4.1) and `bundles-u6\` (5.0) hold the prebuilt Unity artifacts; the Unity project that produces them is not
+part of this repository, since the model it embeds is licensed rather than free.
 
 ## Settings
 
@@ -221,7 +227,7 @@ are server-side, in `SPT_Runtime/user/mods/LennoxP90-COTI/config/config.json` - 
 | `loot.enabled` | Turn off to make the trader the only source. |
 | `loot.weightFraction` | Spawn weight relative to the night vision already at each spot. `0.25` makes it a quarter as likely as the goggles themselves. |
 | `loot.onBots` | Off by default, so bots never carry a COTI. With Acid's Progressive Bot System, on means every bot that spawns with night vision at night has one on every tube. |
-| `riser.trader.loyaltyLevel` / `priceUsd` / `buyLimit` | Peacekeeper's TR-1 offer, the same values for both colours, and the level and limit of every TSR. Defaults to LL3, $1500, three. SPT 4.1 only. |
+| `riser.trader.loyaltyLevel` / `priceUsd` / `buyLimit` | Peacekeeper's TR-1 offer, the same values for both colours, and the level and limit of every TSR. Defaults to LL3, $1500, three. SPT 4.1 and 5.0. |
 | `riser.trader.ringPriceUsd` | Peacekeeper's price for each TSR. Default $1750. |
 | `riser.loot.enabled` | Turn off to make the trader the only source of TR-1s and TSRs. |
 | `riser.loot.weightFraction` | The TR-1's spawn weight relative to the night vision at each spot, shared between the two colours; the six TSRs together take the same again. `0.3` makes each a little more common than the COTI (`0.25`). |

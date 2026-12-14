@@ -1,4 +1,4 @@
-#if SPT41
+#if !SPT40
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;

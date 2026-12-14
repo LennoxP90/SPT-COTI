@@ -43,8 +43,17 @@ namespace Coti.Shared
     /// <summary>Where a file without tubes places its one circle's messages. Null keeps the rule.</summary>
     public CotiTextBlock? Text { get; set; }
 
-    /// <summary>Trust it only after CotiTubeValidation.Normalise, which clears both unless the pair is usable.</summary>
-    public bool IsMultiTube => Layout != null && Tubes != null;
+    /// <summary>
+    /// A goggle with its thermal built in. It gets no COTI slot and nothing mounts on it, so Mount and Tubes mean nothing
+    /// here; Mask and Layout place its circles, and every tube of the layout shows heat.
+    /// </summary>
+    public bool Fusion { get; set; }
+
+    /// <summary>
+    /// Trust it only after CotiTubeValidation.Normalise, which clears both unless the pair is usable. A fusion device
+    /// has a layout without tubes.
+    /// </summary>
+    public bool IsMultiTube => Layout != null && ( Tubes != null || Fusion );
 
     /// <summary>
     /// A deep copy. MemberwiseClone first, so a field added later is carried rather than silently dropped, as a

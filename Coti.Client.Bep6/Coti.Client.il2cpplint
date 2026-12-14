@@ -1,0 +1,3 @@
+IL014 Coti.Client.CotiSightFont.Draw   # unreachable on 5.0: Ensure returns false while EftCompat.FontGlyphs is false
+IL014 Coti.Client.CotiSightFont.Quads  # same
+IL014 Coti.Client.CotiThermalWorld.WriteEveryBlock  # the per-material loop runs zero times while EftCompat.PerMaterialBlocks is false

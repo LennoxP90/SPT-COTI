@@ -1,0 +1,323 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The BepInEx 6 / il2cpp client, for SPT 5.0.
+
+    SPT 5.0 runs against retail EFT, which ships as an il2cpp build, so the game is reached through
+    the interop assemblies BepInEx generates into BepInEx\interop rather than through a Mono
+    install's EscapeFromTarkov_Data\Managed. That is the whole difference: every EFT type this mod
+    names is namespace-identical to the 4.1 Mono build.
+
+    Source is shared with Coti.Client.Bep5 via ..\Coti.Client. AssemblyName stays Coti.Client so
+    the plugin identity and dist paths match the other line.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Coti.Client</AssemblyName>
+    <RootNamespace>Coti.Client</RootNamespace>
+    <Description>ECOTI client plugin (BepInEx 6 / il2cpp) - F12 config, runtime mask generation</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>annotations</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!--
+      A BepInEx plugin is loaded by path, not through a deps.json, so any package it uses has
+      to be a real file beside it. A net6.0 library does not copy those to the output folder
+      without this.
+    -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <DefineConstants>$(DefineConstants);SPT50</DefineConstants>
+    <!--
+      Il2CppInterop's generated assemblies are full of members that differ only by ref-ness and by
+      obsolete overloads carried over from the native metadata. Neither is actionable here.
+    -->
+    <NoWarn>$(NoWarn);CS0618;CS0612;CS1701;CS1702</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DefineConstants>$(DefineConstants);COTI_DEV</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <SptTarget Condition="'$(SptTarget)' == ''">5.0</SptTarget>
+    <SptRoot Condition="'$(SptRoot)' == ''">F:\Games\SPT-5.0\Clean</SptRoot>
+    <SptInterop>$(SptRoot)\BepInEx\interop</SptInterop>
+    <SptBepCore>$(SptRoot)\BepInEx\core</SptBepCore>
+    <SptTushonka>$(SptRoot)\BepInEx\plugins\sptushonka</SptTushonka>
+    <BaseOutputPath>bin\spt-5.0\</BaseOutputPath>
+    <CotiDistRoot>spt-5.0</CotiDistRoot>
+  </PropertyGroup>
+
+  <Target Name="CheckEftRefs" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(SptTarget)' != '5.0'"
+           Text="SptTarget must be 5.0 for the BepInEx 6 client, but was '$(SptTarget)'. SPT 4.0 and 4.1 build from Coti.Client.Bep5." />
+
+    <!--
+      The interop assemblies are GENERATED on the game's first launch under BepInEx, not shipped.
+      A clean unpack has an empty interop folder, and the failure without this check is 90 missing
+      types rather than anything that points at the cause.
+    -->
+    <Error Condition="!Exists('$(SptInterop)\Assembly-CSharp.dll')"
+           Text="No interop assemblies at $(SptInterop). BepInEx generates these on the game's first launch - run the game once against $(SptRoot), or point SptRoot at an install that has been launched." />
+  </Target>
+
+  <!--
+    The patching namespace is the one thing that differs between the generations inside the shared
+    source, so it is declared here rather than in a using line 12 files would have to conditional.
+  -->
+  <ItemGroup>
+    <Using Include="SPTushonka.Reflection.Patching" />
+    <Using Include="SPTushonka.Common.Http.RequestHandler" Alias="CotiRequestHandler" />
+    <!-- The delegate type the game's methods declare; see EftCompat.ToGameAction. -->
+    <Using Include="Il2CppSystem.Action" Alias="GameAction" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="obj\**;bin\**" />
+    <!--
+      The Newtonsoft policy file is excluded because this line references no Newtonsoft at all:
+      the serialiser policy half it compiles is CotiJsonPolicy.Stj.cs, over the System.Text.Json
+      that comes with net6.0.
+    -->
+    <Compile Include="..\Coti.Client\**\*.cs"
+             Exclude="..\Coti.Client\obj\**;..\Coti.Client\bin\**;..\Coti.Client\CotiJsonPolicy.Newtonsoft.cs"
+             Link="Client\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Coti.Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The in-game editor is in the 4.0 build only; the web viewer at /coti/model is the editor everywhere else
+       (the design notes). -->
+  <ItemGroup>
+    <Compile Remove="..\Coti.Client\CotiTunerPanel.cs" />
+    <Compile Remove="..\Coti.Client\CotiMaskPanel.cs" />
+    <Compile Remove="..\Coti.Client\CotiMaskNudge.cs" />
+    <Compile Remove="..\Coti.Client\CotiDpad.cs" />
+    <Compile Remove="..\Coti.Client\CotiAnchorAdvisor.cs" />
+    <Compile Remove="..\Coti.Client\CotiPoseTuner.cs" />
+    <Compile Remove="..\Coti.Client\CotiTunerPreview.cs" />
+    <Compile Remove="..\Coti.Client\CotiInspectButton.cs" />
+    <Compile Remove="..\Coti.Client\CotiUiBlocker.cs" />
+    <Compile Remove="..\Coti.Client\CotiGuiFill.cs" />
+    <Compile Remove="..\Coti.Client\CotiOrbitMath.cs" />
+    <Compile Remove="..\Coti.Client\CotiLayerMask.cs" />
+    <Compile Remove="..\Coti.Client\CotiPublishReport.cs" />
+    <Compile Remove="..\Coti.Client\Dev\CotiInspectButtonProbe.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core">
+      <HintPath>$(SptBepCore)\BepInEx.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>$(SptBepCore)\BepInEx.Unity.IL2CPP.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.Common">
+      <HintPath>$(SptBepCore)\BepInEx.Unity.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(SptBepCore)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(SptBepCore)\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Common">
+      <HintPath>$(SptBepCore)\Il2CppInterop.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- KeyboardShortcut left BepInEx.Core for its own assembly in BepInEx 6. Same namespace. -->
+    <Reference Include="BepInEx.KeyboardShortcut">
+      <HintPath>$(SptTushonka)\ConfigurationManager\BepInEx.KeyboardShortcut.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <Reference Include="SPTushonka.Reflection">
+      <HintPath>$(SptTushonka)\SPTushonka.Reflection.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SPTushonka.Common">
+      <HintPath>$(SptTushonka)\SPTushonka.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(SptInterop)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- 1.3.5 moved FlareLight and the lamp light types into RenderStack. -->
+    <Reference Include="RenderStack">
+      <HintPath>$(SptInterop)\RenderStack.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Comfort">
+      <HintPath>$(SptInterop)\Comfort.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sirenix.Serialization">
+      <HintPath>$(SptInterop)\Sirenix.Serialization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(SptInterop)\Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppSystem">
+      <HintPath>$(SptInterop)\Il2CppSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppSystem.Core">
+      <HintPath>$(SptInterop)\Il2CppSystem.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(SptInterop)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(SptInterop)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(SptInterop)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>$(SptInterop)\UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- MonoBehaviourSingleton, which 4.1 carries in Assembly-CSharp; retail moved it here. -->
+    <Reference Include="CoreServices">
+      <HintPath>$(SptInterop)\CoreServices.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Only so the compiler can rule out AsManaged's IJobAwaitable overload. -->
+    <Reference Include="Diz.Jobs">
+      <HintPath>$(SptInterop)\Diz.Jobs.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(SptInterop)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(SptInterop)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(SptInterop)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(SptInterop)\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(SptInterop)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(SptInterop)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Diz.Resources">
+      <HintPath>$(SptInterop)\Diz.Resources.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="DependencyManager">
+      <HintPath>$(SptInterop)\DependencyManager.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TerrainModule">
+      <HintPath>$(SptInterop)\UnityEngine.TerrainModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Diz.Binding">
+      <HintPath>$(SptInterop)\Diz.Binding.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BitPacking">
+      <HintPath>$(SptInterop)\BitPacking.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(SptInterop)\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(SptInterop)\UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Postprocessing.Runtime">
+      <HintPath>$(SptInterop)\Unity.Postprocessing.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\Coti.Client\Assets\slot_mod_coti.png" Link="Assets\slot_mod_coti.png" />
+
+    <EmbeddedResource Include="..\hosts\*.json" Link="Hosts\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- SPT 5.0 runs EFT 1.3.5 on Unity 6000.5.7f1: its bundles are the Unity 6 builds. -->
+    <CotiShaderBundlePath>$(MSBuildProjectDirectory)\..\bundles-u6\coti_shaders</CotiShaderBundlePath>
+    <CotiDist>$(MSBuildProjectDirectory)\..\dist\$(Configuration)\$(CotiDistRoot)\BepInEx\plugins\LennoxP90-COTI</CotiDist>
+  </PropertyGroup>
+
+  <Target Name="StageCotiClient" AfterTargets="Build">
+    <Warning Text="No coti_shaders in bundles/ - the overlay will not draw. Rebuild it with Unity (COTI &gt; Build Everything)."
+             Condition="!Exists('$(CotiShaderBundlePath)')" />
+
+    <!--
+      The plugin assembly and its pdb, so a stack trace in the BepInEx log carries line numbers.
+      This line serialises with System.Text.Json out of net6.0, so no serialiser is deployed
+      beside it - see Coti.Client/CotiJson.cs.
+    -->
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb"
+          DestinationFolder="$(CotiDist)"
+          SkipUnchangedFiles="true" />
+
+    <Copy SourceFiles="$(CotiShaderBundlePath)"
+          DestinationFolder="$(CotiDist)"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(CotiShaderBundlePath)')" />
+
+    <ItemGroup>
+      <CotiSounds Include="$(MSBuildProjectDirectory)\..\sounds\*.wav" />
+      <CotiTextures Include="$(MSBuildProjectDirectory)\..\textures\*.png" />
+      <CotiFonts Include="$(MSBuildProjectDirectory)\..\fonts\*" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(CotiSounds)"
+          DestinationFolder="$(CotiDist)\sounds"
+          SkipUnchangedFiles="true" />
+
+    <Copy SourceFiles="@(CotiTextures)"
+          DestinationFolder="$(CotiDist)\textures"
+          SkipUnchangedFiles="true" />
+
+    <!-- The OFL licence of the riser's sight text font, which ships inside coti_shaders and must travel with it. -->
+    <Copy SourceFiles="@(CotiFonts)"
+          DestinationFolder="$(CotiDist)\fonts"
+          SkipUnchangedFiles="true" />
+
+    <!-- The lamp types the thermal image heats, read beside the DLL at every raid start. -->
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\lamps.json"
+          DestinationFolder="$(CotiDist)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Checks the build for il2cpp mistakes that compile but fail at runtime; see mods/Il2CppLint/README.md -->
+  <Import Project="..\..\Il2CppLint\build\Il2CppLint.targets" Condition="Exists('..\..\Il2CppLint\build\Il2CppLint.targets')" />
+
+</Project>

@@ -395,7 +395,7 @@ pair. Earlier releases compiled their goggles in and never read this folder.
 
 ### The legacy pair is mandatory
 
-`mask` and `mount` stay required on every file, v2 included: every COTI, 3.3.0 included, skips a
+`mask` and `mount` stay required on every other file, v2 included: every COTI, 3.3.0 included, skips a
 file without them. On a v2 file they must describe the home tube, because that is what an older
 COTI shows:
 

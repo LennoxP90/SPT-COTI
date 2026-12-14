@@ -77,6 +77,14 @@ public class CotiSlotInjector : IOnLoad
     foreach( var ( hostId, resolved ) in snapshot.ByHostId )
     {
       var label = ResolveLabel( resolved, hostId );
+
+      // Nothing clips on to a goggle whose thermal is built in.
+      if( resolved.Device.Fusion )
+      {
+        logger.Info( $"[COTI] {label} ({hostId}) is a fusion goggle: its thermal is built in, so it takes no COTI slot" );
+        continue;
+      }
+
       var outcome = InjectInto( hostId, label, LayoutOf( resolved.Device ) );
 
       switch( outcome )

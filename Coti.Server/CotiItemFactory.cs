@@ -1,4 +1,4 @@
-using Coti.Shared;
+﻿using Coti.Shared;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
@@ -121,6 +121,29 @@ public class CotiItemFactory(
         CanSellOnRagfair = config.Flea.PlayerSellable,
         Width = 1,
         Height = 1,
+
+#if SPT50
+        // SPT 5.0 made 42 TemplateItemProperties fields non-nullable, and the override merge in
+        // CustomItemService skips a field only when its value is NULL. A non-nullable int boxes
+        // to a non-null object even at zero, so on 5.0 every value-type default in THIS object is
+        // now written over the donor's value. On 4.1 the same fields were int?/bool?, defaulted
+        // to null, and were left alone - which is why none of this had to be stated before.
+        //
+        // Six of the donor's values are non-default and so were being destroyed. They are
+        // restored here rather than left to the donor, because a future donor change should not
+        // silently move them either. Guarded to 5.0 so the 4.1 output stays exactly as it was (decision 2026-12-11-one-repo-for-41-and-50).
+        //
+        // StackMaxSize is the one with teeth: TradeHelper.BuyItem sizes each batch with
+        // Math.Min(StackMaxSize, remaining) and subtracts it, so a zero never decrements and the
+        // purchase spins forever on the server thread with nothing logged on either side.
+        StackMaxSize = 1,
+        // -1 is unlimited. Zero reads as "cannot be discarded in raid" on the item card.
+        DiscardLimit = -1,
+        ExaminedByDefault = true,
+        ExamineTime = 1,
+        RagFairCommissionModifier = 1,
+        StackObjectsCount = 1,
+#endif
         // Empty, not null: CustomItemService only overwrites a property when the override is
         // non-null, so null here would keep the donor's mod_scope slot and let a player
         // attach a scope to the thermal imager.

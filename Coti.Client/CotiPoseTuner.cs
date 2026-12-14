@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Text;
 using Coti.Shared;
 using EFT.InventoryLogic;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace Coti.Client
@@ -578,9 +577,9 @@ namespace Coti.Client
       CotiPublishResultDto result;
       try
       {
-        var json = JsonConvert.SerializeObject( CotiDeviceDto.FromShared( device ) );
-        var responseJson = SPT.Common.Http.RequestHandler.PostJson( "/coti/hosts/publish", json );
-        result = JsonConvert.DeserializeObject<CotiPublishResultDto>( responseJson );
+        var json = CotiJson.Serialize( CotiDeviceDto.FromShared( device ) );
+        var responseJson = CotiRequestHandler.PostJson( "/coti/hosts/publish", json );
+        result = CotiJson.Deserialize<CotiPublishResultDto>( responseJson );
       }
       catch( Exception ex )
       {
@@ -660,7 +659,7 @@ namespace Coti.Client
       }
     }
 
-#if SPT41
+#if !SPT40
     /// <summary>
     /// Re-poses the mounted model from the current config. _host is refreshed first, since
     /// CotiHostTableClient.Apply replaces the NvgHosts entry with a new object.

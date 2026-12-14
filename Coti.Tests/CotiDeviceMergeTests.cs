@@ -298,4 +298,38 @@ public class CotiDeviceMergeTests
         Assert.Empty(r.Warnings);
         Assert.Empty(r.Notes);
     }
+
+    [Theory]
+    [InlineData("com.lennoxp90.armory")]
+    [InlineData("com.c11.truenorth4")]
+    public void ThePublicAndTheArmoryCopyOfADeviceShareItsIdWithoutConflict(string loadedGuid)
+    {
+        // The local Armory addon repeats every public addon device under the same id, so saved settings carry over.
+        // Only one host mod is ever loaded, and the gate drops the other copy before it claims the id or the host.
+        var r = CotiDeviceMerge.Merge(
+            new[]
+            {
+                Requiring("addons-local/armory/com.c11.truenorth4_dtnvs.json", "com.c11.truenorth4_dtnvs", "com.lennoxp90.armory", "H1"),
+                Requiring("addons/c11-true-north/com.c11.truenorth4_dtnvs.json", "com.c11.truenorth4_dtnvs", "com.c11.truenorth4", "H1"),
+            },
+            new[] { loadedGuid });
+
+        Assert.Empty(r.Warnings);
+        Assert.Equal(loadedGuid, Assert.Single(r.Devices).Requires);
+        Assert.Single(r.Notes);
+
+        var resolved = CotiHostResolver.Resolve(r, new ItemsWith("H1"), new HashSet<string> { loadedGuid });
+        Assert.Empty(resolved.Warnings);
+        Assert.Equal(loadedGuid, resolved.ByHostId["H1"].Device.Requires);
+    }
+
+    private sealed class ItemsWith : ICotiItemView
+    {
+        private readonly HashSet<string> _ids;
+        public ItemsWith(params string[] ids) { _ids = new HashSet<string>(ids); }
+        public bool Exists(string id) => _ids.Contains(id);
+        public string? PrefabPath(string id) => null;
+        public string? ParentOf(string id) => null;
+        public IEnumerable<string> AllIds() => _ids;
+    }
 }

@@ -225,7 +225,7 @@
     undeclared = Discovery.Undeclared();
 
     // Only hosts with a shipped mesh. A device without one is named rather than dropped.
-    foreach (var device in DeviceStore.Current.ResolvedDevices)
+    foreach (var device in Poseable)
     {
       foreach (var host in device.Hosts)
       {
@@ -323,6 +323,9 @@
   /// <summary>Unsaved mount or text edits, or a Type that differs from the file's.</summary>
   private bool Dirty => dirty || type != TypeOf(CurrentDeviceFile);
 
+  /// <summary>Every device a COTI mounts on. A fusion goggle has its thermal built in, so there is nothing to pose.</summary>
+  private IEnumerable<CotiDeviceFile> Poseable => DeviceStore.Current.ResolvedDevices.Where(d => !d.Fusion);
+
   /// <summary>The device whose variant is on screen.</summary>
   private DeviceEntry? CurrentDevice =>
     deviceList.FirstOrDefault(d => d.Hosts.Any(h => h.Id == hostId));
@@ -353,7 +356,7 @@
     var table = new Dictionary<string, object>();
     var text = CotiViewerTubes.LongestMessage();
 
-    foreach (var device in DeviceStore.Current.ResolvedDevices)
+    foreach (var device in Poseable)
     {
       foreach (var host in device.Hosts)
       {

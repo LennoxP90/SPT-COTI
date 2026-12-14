@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Coti.Client.Patches;
@@ -63,6 +64,18 @@ namespace Coti.Client
     /// A bundle has started loading: record it, and if it is (or before the index exists, may be) a scope, tag it the
     /// moment it turns Loaded.
     /// </summary>
+#if SPT50
+    /// <summary>
+    /// 5.0 builds the index here, from Plugin.Tick, once the item factory exists: there the factory's constructor cannot
+    /// be patched. Bundles that load before it are queued in Pending, as they are on 4.1. One null check once built.
+    /// </summary>
+    internal static void EnsureBuilt()
+    {
+      if( _keys == null && Comfort.Common.Singleton<EFT.ItemFactory>.Instantiated )
+        Build( Comfort.Common.Singleton<EFT.ItemFactory>.Instance.ItemTemplates.Select( pair => pair.Value ) );
+    }
+#endif
+
     internal static void OnBundleLoading( EasyBundle bundle )
     {
       var key = bundle?.Key;
@@ -75,15 +88,18 @@ namespace Coti.Client
       if( _keys != null && !_keys.Contains( key ) )
         return;
 
-      Action unsubscribe = null;
-      unsubscribe = bundle.LoadState.Subscribe( state =>
+      // Typed locals, so il2cpp's interop can convert the handler and hand back its own Action; GameAction is
+      // System.Action under Mono.
+      GameAction unsubscribe = null;
+      Action<ELoadState> onState = state =>
       {
         if( state == ELoadState.Loading )
           return;
         unsubscribe?.Invoke();
         if( state == ELoadState.Loaded )
           CotiPatchGuard.Run( nameof( CotiScopeIndex ), () => OnLoaded( key ) );
-      } );
+      };
+      unsubscribe = bundle.LoadState.Subscribe( onState );
     }
 
     private static void OnLoaded( string key )

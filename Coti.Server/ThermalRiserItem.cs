@@ -1,5 +1,6 @@
 #if !SPT40
 using System.Linq;
+using Coti.Shared;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Helpers.Items;
@@ -13,7 +14,8 @@ using SPTarkov.Server.Core.Utils.Json;
 namespace Coti.Server;
 
 /// <summary>
-/// The red dot thermal riser: a Picatinny riser that sits under a supported red dot.
+/// The red dot thermal riser: a Picatinny riser that sits under a supported red dot. See
+/// the design notes and, for which sights, the design notes.
 /// 4.1 only; the 4.0 line is retired.
 /// </summary>
 public static class ThermalRiser
@@ -23,7 +25,8 @@ public static class ThermalRiser
 
   /// <summary>
   /// Black, then tan: the same riser in two colours, as separate items like the HHS-1 and HHS-1 Tan. Each BundleKey
-  /// must match bundles.json and the Unity BuildThermalRiserPrefab.Colourways.
+  /// must match bundles.json and the Unity BuildThermalRiserPrefab.Colourways. See
+  /// the design notes.
   /// </summary>
   public static readonly Colourway[] Colourways =
   [
@@ -42,7 +45,8 @@ public static class ThermalRiser
 
 /// <summary>Registers a template per riser colourway. Custom items must exist by Preload (4.1.3).</summary>
 [Injectable( TypePriority = CotiLoadOrder.Preload + 1 )]
-public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger, CustomItemService customItemService ) : IOnLoad
+public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger, CustomItemService customItemService,
+    CotiTemplateTable templateTable, CotiServerConfig config ) : IOnLoad
 {
   private const string ShortName = "TR-1";
   private const string Description =
@@ -51,14 +55,18 @@ public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger
 
   public Task OnLoadAsync( CancellationToken cancellationToken )
   {
+    var drop = config.Riser.Footprint.DropExtraSize;
     foreach( var colourway in ThermalRiser.Colourways )
-      Create( colourway );
+      Create( colourway, drop );
 
     return Task.CompletedTask;
   }
 
-  private void Create( ThermalRiser.Colourway colourway )
+  private void Create( ThermalRiser.Colourway colourway, bool dropExtraSize )
   {
+    // Look up the donor's ExtraSizeUp to know whether to override it.
+    var donorProps = templateTable.Items.TryGetValue( new MongoId( ThermalRiser.DonorTplId ), out var donor ) ? donor.Properties : null;
+
     var details = new NewItemFromCloneDetails
     {
       ItemTplToClone = new MongoId( ThermalRiser.DonorTplId ),
@@ -81,6 +89,7 @@ public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger
         Height = 1,
         ModesCount = new ListOrT<int>( null, 1 ),
         Prefab = new Prefab { Path = colourway.BundleKey, Rcid = "" },
+        ExtraSizeUp = CotiRingFootprint.Override( dropExtraSize, donorProps?.ExtraSizeUp ),
       },
       Locales = new Dictionary<string, LocaleDetails>
       {
@@ -99,7 +108,8 @@ public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger
 /// <summary>
 /// After every mod has loaded, for every riser colourway: a place in every slot that takes the donor riser, a conflict
 /// with every rear sight (anything any rear sight slot accepts, see CotiRiserSightRule.IsRearSightSlot), and the riser's own scope filter,
-/// found by rule, minus config/riser-sights.json.
+/// found by rule, minus config/riser-sights.json. See
+/// the design notes and the design notes.
 /// Singleton so the Riser sights page sees the same RuleMatches.
 /// </summary>
 [Injectable( InjectionType.Singleton, TypePriority = CotiLoadOrder.PostLoad + 25 )]
@@ -110,7 +120,7 @@ public class ThermalRiserCompatibility(
   private static readonly MongoId[] RedDotClasses = [BaseClasses.COLLIMATOR, BaseClasses.COMPACT_COLLIMATOR];
 
   // Ring-free scopes: a peer of these classes clamps on the rail with its own base. SpecialScope (thermal and night
-  // vision sights) stays out.
+  // vision sights) stays out. See the design notes.
   private static readonly MongoId[] ScopeClasses = [BaseClasses.ASSAULT_SCOPE, BaseClasses.OPTIC_SCOPE];
 
   /// <summary>What the rule accepted before the deny list. Empty until PostLoad + 25 has run.</summary>
@@ -175,7 +185,8 @@ public class ThermalRiserCompatibility(
       riser.Properties.ConflictingItems = [..rearSights];
     }
 
-    // Beyond the LaRue set: every rail scope slot that takes something the riser takes.
+    // Beyond the LaRue set: every rail scope slot that takes something the riser takes. See
+    // the design notes.
     var extraHosts = 0;
     foreach( var template in items.Values )
     {

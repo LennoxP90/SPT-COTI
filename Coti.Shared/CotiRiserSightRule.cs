@@ -11,7 +11,8 @@ namespace Coti.Shared
   /// of that, nothing an accepted item can hold, at any depth, through its own mod_scope* and mod_mount* slots may
   /// magnify, so no chain of mounts carries a scope onto the riser and a scope's piggyback slot takes only 1x sights.
   /// The item itself may magnify (the HHS-1, the scopes). A loop of mounts is checked once per mount and never refuses
-  /// on its own. Generic over the id type so the server passes MongoIds and the tests pass strings.
+  /// on its own. Generic over the id type so the server passes MongoIds and the tests pass strings. See
+  /// the design notes and the design notes.
   /// </summary>
   public static class CotiRiserSightRule
   {
@@ -47,7 +48,8 @@ namespace Coti.Shared
     /// A scope slot outside the LaRue set that also takes the riser: named mod_scope*, on an item that is neither a
     /// sight (so not the riser, a scope's piggyback slot or a red dot with slots) nor anything the riser accepts (no
     /// riser on its own mounts), and accepting at least one item the riser accepts. Every accepted item is a rail peer,
-    /// so a dovetail-only or other non-Picatinny slot accepts none of them and is left out.
+    /// so a dovetail-only or other non-Picatinny slot accepts none of them and is left out. See
+    /// the design notes.
     /// </summary>
     public static bool IsExtraHostSlot<T>( string? slotName, T owner, IEnumerable<T> filter, Func<T, bool> isSight,
         ICollection<T> accepted )

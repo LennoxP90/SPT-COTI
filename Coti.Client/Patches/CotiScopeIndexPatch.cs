@@ -2,7 +2,6 @@ using System.Linq;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 #if SPT40
 using ItemFactory = ItemFactoryClass;
 #endif
@@ -17,7 +16,12 @@ namespace Coti.Client.Patches
   {
     protected override MethodBase GetTargetMethod()
     {
-      return AccessTools.GetDeclaredConstructors( typeof( ItemFactory ) ).Single( c => c.GetParameters().Length == 1 );
+      // The template constructor; il2cpp's interop adds an ItemFactory(IntPtr) wrapper constructor beside it.
+      return AccessTools.GetDeclaredConstructors( typeof( ItemFactory ) ).Single( c =>
+      {
+        var parameters = c.GetParameters();
+        return parameters.Length == 1 && parameters[0].ParameterType != typeof( System.IntPtr );
+      } );
     }
 
     [PatchPostfix]

@@ -11,7 +11,7 @@ namespace Coti.Server;
 [Injectable( InjectionType.Singleton )]
 public class CotiDevicePublisher(
     ISptLogger<CotiDevicePublisher> logger, CotiDeviceStore deviceStore, CotiSlotInjector slotInjector
-#if SPT41
+#if !SPT40
     , CotiHostSocket hostSocket
 #endif
     )
@@ -51,7 +51,8 @@ public class CotiDevicePublisher(
     // detail; the outcome is tracked here only to report the failing hosts back to the caller.
     foreach( var host in device.Hosts )
     {
-      if( host?.Id == null )
+      // A fusion goggle takes no COTI slot.
+      if( host?.Id == null || device.Fusion )
         continue;
 
       var outcome = slotInjector.InjectInto( host.Id, device.DisplayName ?? device.Device ?? host.Id, layout );
@@ -71,7 +72,7 @@ public class CotiDevicePublisher(
     logger.Success(
         $"[COTI] {publishedBy} published \"{device.Device}\", covering {device.Hosts.Count} host(s)" );
 
-#if SPT41
+#if !SPT40
     // Sent after TryWrite's reload; a re-fetch then reads the new table.
     hostSocket.NotifyHostsChanged();
 #endif

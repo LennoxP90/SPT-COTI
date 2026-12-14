@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Coti.Shared;
-using Newtonsoft.Json;
 
 namespace Coti.Client
 {
@@ -81,7 +80,7 @@ namespace Coti.Client
           using( var stream = assembly.GetManifestResourceStream( name ) )
           using( var reader = new StreamReader( stream ) )
           {
-            var dto = JsonConvert.DeserializeObject<CotiDeviceDto>( reader.ReadToEnd() );
+            var dto = CotiJson.Deserialize<CotiDeviceDto>( reader.ReadToEnd() );
             if( dto != null )
               result.Add( dto.ToShared() );
           }
@@ -107,8 +106,8 @@ namespace Coti.Client
       {
         try
         {
-          var json = await SPT.Common.Http.RequestHandler.GetJsonAsync( "/coti/hosts" );
-          var table = JsonConvert.DeserializeObject<CotiHostTableDto>( json );
+          var json = await CotiRequestHandler.GetJsonAsync( "/coti/hosts" );
+          var table = CotiJson.Deserialize<CotiHostTableDto>( json );
 
           if( table?.Devices != null )
             Pending = new CotiPendingTable( table.Devices.ConvertAll( d => d.ToShared() ), fromServer: true );
@@ -169,13 +168,13 @@ namespace Coti.Client
           : $"[COTI] host table applied: {hostCount} host(s), slot patching skipped " +
               "(offline fallback, not the server's table)" );
 
-#if SPT41
+#if !SPT40
       if( Plugin.Config != null && Plugin.Config.VerboseLogging )
         LogPoses( config );
 #endif
     }
 
-#if SPT41
+#if !SPT40
     /// <summary>
     /// The pose each host resolves to, logged on every apply so a pushed table shows its new numbers.
     /// </summary>
@@ -186,6 +185,15 @@ namespace Coti.Client
         var host = entry.Value;
         if( host == null )
           continue;
+
+        // Nothing mounts on a fusion goggle, so it has no pose to log.
+        if( host.Fusion )
+        {
+          Plugin.Log?.LogInfo(
+              $"[COTI] pose {entry.Key} ({host.MaskName ?? "?"}) fusion goggle, no COTI slot, " +
+              $"layout={host.Layout?.Name ?? "none"}" );
+          continue;
+        }
 
         // A multi-tube host draws neither the legacy mount nor the legacy mask, so log what it does use.
         if( host.Layout != null )

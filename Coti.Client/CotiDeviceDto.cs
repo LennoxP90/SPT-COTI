@@ -2,13 +2,11 @@
 // - no Unity, no BepInEx - because Coti.Tests source-links this file.
 using System.Collections.Generic;
 using Coti.Shared;
-using Newtonsoft.Json;
 
 namespace Coti.Client
 {
   public class CotiHostTableDto
   {
-    [JsonProperty( "devices" )]
     public List<CotiDeviceDto> Devices { get; set; } = new List<CotiDeviceDto>();
   }
 
@@ -17,54 +15,43 @@ namespace Coti.Client
   /// </summary>
   public class CotiPublishResultDto
   {
-    [JsonProperty( "ok" )]
     public bool Ok { get; set; }
 
-    [JsonProperty( "error" )]
     public string? Error { get; set; }
 
-    [JsonProperty( "device" )]
     public CotiDeviceDto? Device { get; set; }
 
-    [JsonProperty( "unfitHosts" )]
     public List<string> UnfitHosts { get; set; } = new List<string>();
   }
 
   public class CotiDeviceDto
   {
-    [JsonProperty( "schema" )]
     public int Schema { get; set; }
 
-    [JsonProperty( "device" )]
     public string? Device { get; set; }
 
-    [JsonProperty( "displayName" )]
     public string? DisplayName { get; set; }
 
-    [JsonProperty( "requires" )]
     public string? Requires { get; set; }
 
-    [JsonProperty( "tuned" )]
     public bool Tuned { get; set; }
 
-    [JsonProperty( "hosts" )]
     public List<CotiHostRefDto> Hosts { get; set; } = new List<CotiHostRefDto>();
 
-    [JsonProperty( "mask" )]
     public CotiMaskBlockDto Mask { get; set; } = new CotiMaskBlockDto();
 
-    [JsonProperty( "mount" )]
     public CotiMountBlockDto Mount { get; set; } = new CotiMountBlockDto();
 
-    // Omitted when null, so a v1 device carries no multi-tube keys on the publish route.
-    [JsonProperty( "layout", NullValueHandling = NullValueHandling.Ignore )]
+    // Omitted when null (CotiJsonPolicy), so a v1 device carries no multi-tube keys on the publish route.
     public string? Layout { get; set; }
 
-    [JsonProperty( "tubes", NullValueHandling = NullValueHandling.Ignore )]
     public Dictionary<string, CotiTubeDto?>? Tubes { get; set; }
 
-    [JsonProperty( "text", NullValueHandling = NullValueHandling.Ignore )]
     public CotiTextBlockDto? Text { get; set; }
+
+    // Written only when true, so a normal device carries no fusion key on the publish route.
+    [JsonProperty( "fusion", DefaultValueHandling = DefaultValueHandling.Ignore )]
+    public bool Fusion { get; set; }
 
     public static CotiDeviceDto FromShared( CotiDeviceFile source )
     {
@@ -80,6 +67,7 @@ namespace Coti.Client
         Layout = source.Layout,
         Tubes = CotiTubeDto.FromShared( source.Tubes ),
         Text = CotiTextBlockDto.FromShared( source.Text ),
+        Fusion = source.Fusion,
       };
 
       foreach ( var host in source.Hosts )
@@ -107,6 +95,7 @@ namespace Coti.Client
         Layout = Layout,
         Tubes = CotiTubeDto.ToShared( Tubes ),
         Text = Text?.ToShared(),
+        Fusion = Fusion,
       };
 
       if ( Hosts == null )
@@ -124,13 +113,10 @@ namespace Coti.Client
 
   public class CotiHostRefDto
   {
-    [JsonProperty( "id" )]
     public string? Id { get; set; }
 
-    [JsonProperty( "prefab" )]
     public string? Prefab { get; set; }
 
-    [JsonProperty( "label" )]
     public string? Label { get; set; }
 
     public static CotiHostRefDto FromShared( CotiHostRef source )
@@ -146,16 +132,12 @@ namespace Coti.Client
 
   public class CotiMaskBlockDto
   {
-    [JsonProperty( "centerX" )]
     public float CenterX { get; set; }
 
-    [JsonProperty( "centerY" )]
     public float CenterY { get; set; }
 
-    [JsonProperty( "radius" )]
     public float Radius { get; set; }
 
-    [JsonProperty( "feather" )]
     public float Feather { get; set; }
 
     public static CotiMaskBlockDto FromShared( CotiMaskBlock source )
@@ -177,37 +159,26 @@ namespace Coti.Client
 
   public class CotiMountBlockDto
   {
-    [JsonProperty( "anchorBone" )]
     public string? AnchorBone { get; set; }
 
-    [JsonProperty( "positionX" )]
     public float PositionX { get; set; }
 
-    [JsonProperty( "positionY" )]
     public float PositionY { get; set; }
 
-    [JsonProperty( "positionZ" )]
     public float PositionZ { get; set; }
 
-    [JsonProperty( "rotationX" )]
     public float RotationX { get; set; }
 
-    [JsonProperty( "rotationY" )]
     public float RotationY { get; set; }
 
-    [JsonProperty( "rotationZ" )]
     public float RotationZ { get; set; }
 
-    [JsonProperty( "rollDegrees" )]
     public float RollDegrees { get; set; }
 
-    [JsonProperty( "pitchDegrees" )]
     public float PitchDegrees { get; set; }
 
-    [JsonProperty( "yawDegrees" )]
     public float YawDegrees { get; set; }
 
-    [JsonProperty( "scale" )]
     public float Scale { get; set; } = 1f;
 
     public static CotiMountBlockDto? FromShared( CotiMountBlock? source )
@@ -252,16 +223,11 @@ namespace Coti.Client
 
   public class CotiTubeDto
   {
-    [JsonProperty( "mount" )]
     public CotiMountBlockDto? Mount { get; set; }
 
-    [JsonProperty( "pod" )]
     public CotiPodBlockDto? Pod { get; set; }
 
-    [JsonProperty( "text", NullValueHandling = NullValueHandling.Ignore )]
     public CotiTextBlockDto? Text { get; set; }
-
-    [JsonProperty( "circle", NullValueHandling = NullValueHandling.Ignore )]
     public CotiCircleBlockDto? Circle { get; set; }
 
     public static Dictionary<string, CotiTubeDto?>? FromShared( Dictionary<string, CotiTube>? tubes )
@@ -306,16 +272,12 @@ namespace Coti.Client
 
   public class CotiPodBlockDto
   {
-    [JsonProperty( "bone" )]
     public string? Bone { get; set; }
 
-    [JsonProperty( "downX" )]
     public float DownX { get; set; }
 
-    [JsonProperty( "downY" )]
     public float DownY { get; set; }
 
-    [JsonProperty( "downZ" )]
     public float DownZ { get; set; }
 
     public static CotiPodBlockDto FromShared( CotiPodBlock source )
@@ -331,13 +293,10 @@ namespace Coti.Client
 
   public class CotiTextBlockDto
   {
-    [JsonProperty( "align", NullValueHandling = NullValueHandling.Ignore )]
     public string? Align { get; set; }
 
-    [JsonProperty( "edge", NullValueHandling = NullValueHandling.Ignore )]
     public float? Edge { get; set; }
 
-    [JsonProperty( "y", NullValueHandling = NullValueHandling.Ignore )]
     public float? Y { get; set; }
 
     public static CotiTextBlockDto? FromShared( CotiTextBlock? source )
@@ -353,13 +312,8 @@ namespace Coti.Client
 
   public class CotiCircleBlockDto
   {
-    [JsonProperty( "dx" )]
     public float Dx { get; set; }
-
-    [JsonProperty( "dy" )]
     public float Dy { get; set; }
-
-    [JsonProperty( "scale" )]
     public float Scale { get; set; } = 1f;
 
     public static CotiCircleBlockDto? FromShared( CotiCircleBlock? source )

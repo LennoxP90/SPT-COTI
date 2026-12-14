@@ -18,7 +18,8 @@ namespace Coti.Server;
 /// Item icons for the ECOTI compatibility pages, uploaded once by the first game client that has them: the server
 /// cannot render an icon itself. Files live in icons/ beside the mod as &lt;id&gt;.png with icons/index.json mapping
 /// each id to its SHA-256, and each is served at /coti/icons/&lt;id&gt;.png through SPT's ImageRouter. Only ids the
-/// pages list are wanted or accepted, one file per id, so the folder stays at about a few megabytes.
+/// pages list are wanted or accepted, one file per id, so the folder stays at about a few megabytes. See
+/// the design notes.
 /// </summary>
 [Injectable( InjectionType.Singleton )]
 public class CotiIconStore

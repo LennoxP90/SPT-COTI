@@ -5,7 +5,6 @@ using Coti.Shared;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
-using SPT.Reflection.Utils;
 
 #if SPT40
 using CotiClientItemFactory = ItemFactoryClass;
@@ -107,7 +106,7 @@ namespace Coti.Client
     /// equipped, quest containers, sorting table, hideout stashes. Inventory.GetPlayerItems()
     /// walks every container tree deeply, so no separate recursion is needed.
     ///
-    /// Guarded rather than gated on a raid check: PatchConstants.BackEndSession is null before the
+    /// Guarded rather than gated on a raid check: CotiSession.PlayerItems is null before the
     /// backend session exists, such as on the first Update after Awake. Nothing is built yet at
     /// that point, and the template half above covers everything constructed afterwards.
     /// </summary>
@@ -124,13 +123,13 @@ namespace Coti.Client
       if( templateSlots.Count == 0 )
         return;
 
-      var inventory = PatchConstants.BackEndSession?.Profile?.Inventory;
-      if( inventory == null )
+      // Already materialised by the provider, so nothing here depends on how the game's own lazy
+      // container walk would interleave with the Slots reassignments below.
+      var items = CotiSession.PlayerItems();
+      if( items == null )
         return;
 
-      // Snapshotted before any mutation, so GetPlayerItems()'s lazy container walk cannot
-      // interleave with the Slots reassignments below.
-      foreach( var item in inventory.GetPlayerItems().ToList() )
+      foreach( var item in items )
       {
         if( !( item is CompoundItem compound ) || compound.StringTemplateId != hostTemplateId )
           continue;

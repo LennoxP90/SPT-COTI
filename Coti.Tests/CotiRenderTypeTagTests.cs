@@ -28,6 +28,20 @@ public class CotiRenderTypeTagTests
     // EFT's SpeedTree leaves and fronds (Nature/SpeedTreeEFT, queue 2450 and 2452) declare Opaque and are cut by their
     // texture's alpha: drawn as solid cards they hide the heat behind every needle gap the eye sees through.
     [Theory]
+    [InlineData( "Opaque", 2450, true )]
+    [InlineData( "Opaque", 2500, true )]
+    [InlineData( "Opaque", 2000, false )]
+    [InlineData( "Opaque", 2501, false )]
+    [InlineData( "TransparentCutout", 2450, false )]
+    [InlineData( "", 2450, false )]
+    public void OnlyARetagOfADrawnTagIsACutOutOfDrawn( string tag, int queue, bool expected )
+    {
+        // 5.0 cannot set a tag, so the sweep must not hand this case to the occluder stand-ins; every other tagged material still goes.
+        Assert.Equal( expected, CotiRenderTypeTag.IsCutOutOfDrawn( tag, queue ) );
+        Assert.Equal( expected, CotiRenderTypeTag.For( tag, queue ) == "TransparentCutout" && !string.IsNullOrEmpty( tag ) );
+    }
+
+    [Theory]
     [InlineData( 2450 )]
     [InlineData( 2452 )]
     [InlineData( 2500 )]
@@ -220,5 +234,40 @@ public class CotiWorldHeatTests
     public void OnlyCotisOwnGlassTagsAreGlassTags( string tag, bool expected )
     {
         Assert.Equal( expected, CotiRenderTypeTag.IsGlassTag( tag ) );
+    }
+
+    // On 1.3.5 every tag COTI would set becomes a cold stand-in drawn by command buffer, except the ones that hide a
+    // surface rather than show it.
+    [Theory]
+    [InlineData( "Opaque", CotiOccluderKind.Opaque )]
+    [InlineData( "TransparentCutout", CotiOccluderKind.Cutout )]
+    [InlineData( "CotiGlass", CotiOccluderKind.Glass )]
+    [InlineData( "CotiGlassMirror", CotiOccluderKind.GlassMirror )]
+    [InlineData( CotiRenderTypeTag.ParticleOnly, CotiOccluderKind.None )]
+    [InlineData( CotiRenderTypeTag.DrawnByCoti, CotiOccluderKind.None )]
+    [InlineData( null, CotiOccluderKind.None )]
+    public void EachTagHasItsStandIn( string tag, CotiOccluderKind expected )
+    {
+        Assert.Equal( expected, CotiOccluder.For( tag ) );
+    }
+
+    // 5.0 cannot retag a material, so foliage is flagged with a float the heat shader reads: both ends must use one name,
+    // and the Opaque sub-shader must be the one that reads it.
+    [Fact]
+    public void TheOpaqueSubShaderClipsOnTheFlagTheSweepSets()
+    {
+        var dir = System.AppContext.BaseDirectory;
+        while( dir != null && !System.IO.Directory.Exists( System.IO.Path.Combine( dir, "unity" ) ) )
+            dir = System.IO.Path.GetDirectoryName( dir );
+        Assert.NotNull( dir );
+        var shaders = System.IO.Path.Combine( dir, "unity", "CotiShaders", "Assets", "Shaders" );
+        var heatOnly = System.IO.File.ReadAllText( System.IO.Path.Combine( shaders, "CotiHeatOnly.shader" ) );
+        var include = System.IO.File.ReadAllText( System.IO.Path.Combine( shaders, "CotiHeat.cginc" ) );
+        Assert.Contains( CotiRenderTypeTag.ClipProperty + " (", heatOnly );
+        var opaque = heatOnly.Substring( heatOnly.IndexOf( "\"RenderType\" = \"Opaque\"", System.StringComparison.Ordinal ) );
+        Assert.StartsWith( "\"RenderType\" = \"Opaque\" } Pass { CGPROGRAM", opaque.Substring( 0, opaque.IndexOf( "#pragma vertex", System.StringComparison.Ordinal ) ).Replace( "\r", "" ).Replace( "\n", "" ).Replace( "    ", "" ).Trim() );
+        Assert.Contains( "#pragma fragment opaqueOrClip", opaque.Substring( 0, opaque.IndexOf( "ENDCG", System.StringComparison.Ordinal ) ) );
+        Assert.Contains( "float _CotiClip;", include );
+        Assert.Contains( "if (_CotiClip > 0.5)", include );
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
 using Coti.Shared;
@@ -18,6 +18,9 @@ namespace Coti.Client
     // An arbitrary but stable id - GUI.Window ids only need to be unique among windows drawn by
     // this plugin, and this is the only one.
     private const int WindowId = 0x434f5449;
+
+    /// <summary>Cached for the same reason as CotiOpticThermalCamera.PreCullCallback.</summary>
+    private static readonly Action<int> DrawWindowCallback = DrawWindow;
 
     private const float MetresToMm = 1000f;
 
@@ -81,7 +84,7 @@ namespace Coti.Client
       if( !CotiPoseTuner.IsOpen )
         return;
 
-      _rect = GUI.Window( WindowId, _rect, DrawWindow, "COTI Pose" );
+      _rect = CotiUnityInterop.Window( WindowId, _rect, DrawWindowCallback, "COTI Pose" );
     }
 
     private static void DrawWindow( int id )

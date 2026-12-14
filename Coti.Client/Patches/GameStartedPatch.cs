@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Threading.Tasks;
 using EFT;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 
 namespace Coti.Client.Patches
 {

@@ -1,4 +1,4 @@
-#if SPT41
+#if !SPT40
 using System.Text.Json;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Web.Models.Configs;
@@ -19,18 +19,24 @@ public class CotiWebConfigProvider(
 {
   private const string TraderAndFlea = "coti-trader-flea";
   private const string Loot = "coti-loot";
+  private const string Rings = "coti-rings";
 
   public IEnumerable<ConfigEditorConfigRegistration> GetConfigs()
   {
     yield return Build(
         TraderAndFlea,
         "ECOTI - trader and flea (relaunch the game client)",
-        [ "/loot", "/riser/loot" ] );
+        [ "/loot", "/riser/loot", "/riser/rings" ] );
 
     yield return Build(
         Loot,
         "ECOTI - loot (applies at the next raid)",
-        [ "/trader", "/flea", "/riser/trader" ] );
+        [ "/trader", "/flea", "/riser/trader", "/riser/rings" ] );
+
+    yield return Build(
+        Rings,
+        "ECOTI - scope rings (restart the server)",
+        [ "/trader", "/flea", "/loot", "/riser/trader", "/riser/loot" ] );
   }
 
   private ConfigEditorConfigRegistration Build( string id, string displayName, string[] hidden )

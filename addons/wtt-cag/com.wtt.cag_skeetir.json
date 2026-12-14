@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "device": "com.wtt.cag_skeetir",
+  "displayName": "PVS-14 SkeetIR",
+  "requires": "com.wtt.cag",
+  "tuned": true,
+  "fusion": true,
+  "hosts": [
+    {
+      "id": "6af8bebd979735ba4efe9805",
+      "prefab": "nvg-pvs-skeet.bundle"
+    }
+  ],
+  "mask": {
+    "centerX": 0.5006,
+    "centerY": 0.4992,
+    "radius": 0.27359,
+    "feather": 0.01
+  },
+  "layout": "mono"
+}

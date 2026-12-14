@@ -2,7 +2,6 @@ using System.Reflection;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 
 namespace Coti.Client.Patches
 {
@@ -15,12 +14,30 @@ namespace Coti.Client.Patches
   /// </summary>
   public class BotRiserLightPatch : ModulePatch
   {
-    private static readonly AccessTools.FieldRef<BotLight, LightComponent> LightMod =
+#if SPT50
+    // The interop exposes the private fields as properties; Harmony's FieldRefAccess finds no field.
+    private static LightComponent LightMod( BotLight light ) => light._lightMod;
+    private static void SetLight( BotLight light, LightComponent chosen )
+    {
+      light._lightMod = chosen;
+      light._haveLight = chosen != null;
+    }
+    private static BotOwner Owner( BotLight light ) => light._owner;
+#else
+    private static readonly AccessTools.FieldRef<BotLight, LightComponent> LightModField =
       AccessTools.FieldRefAccess<BotLight, LightComponent>( "_lightMod" );
     private static readonly AccessTools.FieldRef<BotLight, bool> HaveLight =
       AccessTools.FieldRefAccess<BotLight, bool>( "_haveLight" );
-    private static readonly AccessTools.FieldRef<BotData, BotOwner> Owner =
+    private static readonly AccessTools.FieldRef<BotData, BotOwner> OwnerField =
       AccessTools.FieldRefAccess<BotData, BotOwner>( "_owner" );
+    private static LightComponent LightMod( BotLight light ) => LightModField( light );
+    private static void SetLight( BotLight light, LightComponent chosen )
+    {
+      LightModField( light ) = chosen;
+      HaveLight( light ) = chosen != null;
+    }
+    private static BotOwner Owner( BotLight light ) => OwnerField( light );
+#endif
 
     protected override MethodBase GetTargetMethod()
     {
@@ -54,8 +71,7 @@ namespace Coti.Client.Patches
         }
       }
 
-      LightMod( botLight ) = other;
-      HaveLight( botLight ) = other != null;
+      SetLight( botLight, other );
     }
   }
 }

@@ -46,10 +46,10 @@ namespace Coti.Client
           continue;
         var root = prefab.transform;
         FindLenses( root );
-        prefab.GetComponentsInChildren( true, Renderers );
+        prefab.ChildrenInto( true, Renderers );
         foreach( var renderer in Renderers )
         {
-          renderer.GetSharedMaterials( Materials );
+          renderer.SharedMaterialsInto( Materials );
           string objectName = null;
           for( var index = 0; index < Materials.Count; index++ )
           {
@@ -66,7 +66,7 @@ namespace Coti.Client
                 Plugin.Log.LogInfo( $"[COTI] scope glass: {material.name} in {prefab.name} left untagged, it is the red dot's window" );
               continue;
             }
-            material.SetOverrideTag( RenderType, tag );
+            EftCompat.SetRenderType( material, tag );
             Tagged.Add( material );
             count++;
           }
@@ -82,10 +82,11 @@ namespace Coti.Client
     private static void FindLenses( Transform root )
     {
       Lenses.Clear();
-      root.GetComponentsInChildren( true, Collimators );
+      root.ChildrenInto( true, Collimators );
       foreach( var sight in Collimators )
       {
-        var lens = sight.CollimatorMeshRenderer != null ? (Component)sight.CollimatorMeshRenderer : sight;
+        var glass = EftCompat.CollimatorLens( sight );
+        var lens = glass != null ? (Component)glass : sight;
         var filter = lens.GetComponent<MeshFilter>();
         if( filter != null && filter.sharedMesh != null )
           Lenses.Add( InRoot( root, filter.transform, filter.sharedMesh.bounds ) );
@@ -101,11 +102,11 @@ namespace Coti.Client
       var mesh = filter != null ? filter.sharedMesh : null;
       if( mesh == null || mesh.subMeshCount == 0 )
         return false;
-      var glass = InRoot( root, renderer.transform, mesh.GetSubMesh( Mathf.Min( index, mesh.subMeshCount - 1 ) ).bounds );
+      var glass = InRoot( root, renderer.transform, EftCompat.SubMeshBounds( mesh, Mathf.Min( index, mesh.subMeshCount - 1 ) ) );
       var covers = false;
       foreach( var lens in Lenses )
         covers |= CotiScopeGlass.CoversLens( Corner( glass.min ), Corner( glass.max ), Corner( lens.min ), Corner( lens.max ) );
-      var underOptic = renderer.GetComponentInParent<EFT.CameraControl.OpticSight>( true ) != null;
+      var underOptic = renderer.InParent<EFT.CameraControl.OpticSight>( true ) != null;
       return CotiScopeGlass.IsRedDotWindow( objectName, underOptic, covers );
     }
 
@@ -135,10 +136,10 @@ namespace Coti.Client
           into.Add( material.GetInstanceID() );
         else if( asset is GameObject prefab && prefab != null )
         {
-          prefab.GetComponentsInChildren( true, Renderers );
+          prefab.ChildrenInto( true, Renderers );
           foreach( var renderer in Renderers )
           {
-            renderer.GetSharedMaterials( Materials );
+            renderer.SharedMaterialsInto( Materials );
             foreach( var drawn in Materials )
               if( drawn != null )
                 into.Add( drawn.GetInstanceID() );
@@ -162,7 +163,7 @@ namespace Coti.Client
       Tagged.RemoveWhere( material => material == null );
       var tag = CotiRenderTypeTag.GlassTag( mode );
       foreach( var material in Tagged )
-        material.SetOverrideTag( RenderType, tag );
+        EftCompat.SetRenderType( material, tag );
       if( _mode == mode && !_mixed )
         return;
 
@@ -186,7 +187,7 @@ namespace Coti.Client
         var current = material.GetTag( RenderType, false );
         if( current == tag || !CotiRenderTypeTag.IsGlassTag( current ) || WorldGlassIds.Contains( material.GetInstanceID() ) )
           continue;
-        material.SetOverrideTag( RenderType, tag );
+        EftCompat.SetRenderType( material, tag );
         count++;
       }
       return count;

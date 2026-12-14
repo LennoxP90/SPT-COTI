@@ -35,6 +35,12 @@ namespace Coti.Client
         return true;
       if( _failed )
         return false;
+      if( !EftCompat.FontGlyphs )
+      {
+        _failed = true;
+        Plugin.Log.LogWarning( "[COTI] Sight text needs Font's glyph calls, which this client strips; the riser's sight shows no text" );
+        return false;
+      }
 
       try
       {

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Coti.Shared;
@@ -5,7 +6,6 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using UnityEngine;
 #if SPT40
 using ItemContext = ItemContextAbstractClass;
@@ -95,7 +95,9 @@ namespace Coti.Client.Patches
       if( container == null )
         return;
 
-      var children = container.Cast<Transform>().ToList();
+      var children = new List<Transform>( container.childCount );
+      for( var i = 0; i < container.childCount; i++ )
+        children.Add( container.GetChild( i ) );
       var hosts = children
           .Select( ( child, index ) => new { index, view = child.GetComponent<ModSlotView>() } )
           .Where( c => c.view != null && c.view.Slot != null && CotiTubes.IsCotiSlot( c.view.Slot.ID ) )

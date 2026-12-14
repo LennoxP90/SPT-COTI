@@ -17,7 +17,7 @@ namespace Coti.Shared
     private const string Collimator = "collimator";
 
     /// <summary>The largest zoom across every sight mode; 1 when there is none.</summary>
-    public static float MaxZoom( float[][] zooms )
+    public static float MaxZoom( IEnumerable<IEnumerable<float>>? zooms )
     {
       var max = 1f;
       if( zooms == null )

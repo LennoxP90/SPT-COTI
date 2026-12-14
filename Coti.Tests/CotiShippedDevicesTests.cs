@@ -24,9 +24,17 @@ public class CotiShippedDevicesTests
 
     private static Dictionary<string, JsonElement> ShippedDevices()
     {
+        var devices = Embedded(".Hosts.");
+        Assert.True(devices.Count >= 10,
+            "expected at least 10 device files across hosts/ and addons/, found " + devices.Count);
+        return devices;
+    }
+
+    private static Dictionary<string, JsonElement> Embedded(string folder)
+    {
         var asm = Assembly.GetExecutingAssembly();
         var names = asm.GetManifestResourceNames()
-                        .Where(n => n.Contains(".Hosts.") && n.EndsWith(".json"));
+                        .Where(n => n.Contains(folder) && n.EndsWith(".json"));
 
         var devices = new Dictionary<string, JsonElement>();
         foreach (var name in names)
@@ -36,8 +44,6 @@ public class CotiShippedDevicesTests
             devices[name] = doc.RootElement.Clone();
         }
 
-        Assert.True(devices.Count >= 10,
-            "expected at least 10 device files across hosts/ and addons/, found " + devices.Count);
         return devices;
     }
 
@@ -265,6 +271,8 @@ public class CotiShippedDevicesTests
     {
         // Pinned per device because these are copied by hand and cannot be derived. A guid no mod
         // registers disables the whole device.
+        // The one exception is the local Armory addon under addons-local/, held to its own guid by
+        // TheArmoryAddonRequiresTheArmoryAndNothingElse below.
         var device = ShippedDevices().Single(kv => kv.Key.EndsWith("." + deviceFile)).Value;
 
         Assert.Equal(guid, device.GetProperty("requires").GetString());
@@ -276,6 +284,8 @@ public class CotiShippedDevicesTests
         // The device name is what merge dedupes on and what publish names the file after, so it must be
         // unique across every addon anyone writes. No path scheme can enforce that, because the
         // collision lives inside the file; a guid prefix is unique by construction.
+        // The local Armory addon is the one exception: it keeps each public device's id, prefix and
+        // all, so saved settings carry over. TheArmoryAddonCarriesEveryPublicAddonDeviceUnderTheSameId pins that.
         foreach (var (name, device) in ShippedDevices())
         {
             var deviceName = device.GetProperty("device").GetString()!;
@@ -415,4 +425,46 @@ public class CotiShippedDevicesTests
         foreach (var (label, tube) in vanilla.Tubes)
             Assert.True(SameMount(tube.Mount, artem.Tubes[label].Mount), label + " differs from the vanilla GPNVG-18's");
     }
+
+#if COTI_LOCAL_ADDONS
+    // The owner's local addon for the merged Armory mod (addons-local/armory/), never part of a public release.
+    private const string ArmoryGuid = "com.lennoxp90.armory";
+
+    private static Dictionary<string, JsonElement> ArmoryDevices()
+    {
+        var devices = Embedded(".LocalHosts.");
+        Assert.NotEmpty(devices);
+        return devices;
+    }
+
+    private static string FileName(string resource) =>
+        resource.Substring(resource.IndexOf(".Hosts.", System.StringComparison.Ordinal) + ".Hosts.".Length);
+
+    [Fact]
+    public void TheArmoryAddonRequiresTheArmoryAndNothingElse()
+    {
+        foreach (var (name, device) in ArmoryDevices())
+            Assert.True(device.GetProperty("requires").GetString() == ArmoryGuid, name + " must require " + ArmoryGuid);
+    }
+
+    [Fact]
+    public void TheArmoryAddonCarriesEveryPublicAddonDeviceUnderTheSameId()
+    {
+        // Every public addon device, same file name, same id and every other field identical; only requires differs.
+        var local = ArmoryDevices().ToDictionary(kv => kv.Key.Substring(kv.Key.IndexOf(".LocalHosts.", System.StringComparison.Ordinal) + ".LocalHosts.".Length), kv => kv.Value);
+        var addons = ShippedDevices().Where(kv => kv.Value.TryGetProperty("requires", out _))
+                                     .ToDictionary(kv => FileName(kv.Key), kv => kv.Value);
+
+        Assert.Equal(addons.Keys.OrderBy(k => k), local.Keys.OrderBy(k => k));
+        foreach (var (file, publicDevice) in addons)
+            Assert.True(WithoutRequires(publicDevice) == WithoutRequires(local[file]), file + " differs from its public addon copy");
+    }
+
+    private static string WithoutRequires(JsonElement device)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(device.GetRawText())!.AsObject();
+        node.Remove("requires");
+        return node.ToJsonString();
+    }
+#endif
 }

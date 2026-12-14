@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "device": "com.wtt.cag_psq42",
+  "displayName": "L3Harris PSQ-42",
+  "requires": "com.wtt.cag",
+  "tuned": true,
+  "fusion": true,
+  "hosts": [
+    {
+      "id": "6af9ccf0250e9b143053f7c8",
+      "prefab": "nvg_l3_psq42.bundle"
+    }
+  ],
+  "mask": {
+    "centerX": 0.5353,
+    "centerY": 0.4991,
+    "radius": 0.27362,
+    "feather": 0.01
+  },
+  "layout": "dual"
+}

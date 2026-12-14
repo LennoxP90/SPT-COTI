@@ -167,4 +167,47 @@ public class CotiNvgHostConfigTubesTests
         Assert.Null( host.Layout );
         Assert.Equal( new[] { "mod_coti" }, host.SlotNames );
     }
+
+    // A fusion goggle has its thermal built in: no COTI slot, every tube of its layout lit, nothing posed.
+    private static CotiDeviceFile Fusion( string? layout )
+    {
+        var device = V1();
+        device.Fusion = true;
+        device.Layout = layout;
+        device.Mount = new CotiMountBlock();
+        return device;
+    }
+
+    [Theory]
+    [InlineData( "mono", 1 )]
+    [InlineData( "dual", 3 )]
+    [InlineData( "quad", 15 )]
+    public void AFusionGoggleLightsEveryTubeOfItsLayoutAndHasNoSlot( string layout, int slots )
+    {
+        var host = CotiNvgHostConfig.FromDevice( Fusion( layout ) );
+
+        Assert.True( host.Fusion );
+        Assert.Equal( layout, host.Layout!.Name );
+        Assert.Equal( slots, host.FusionSlots );
+        Assert.Empty( host.SlotNames );
+        Assert.All( host.Tubes.Values, tube => Assert.Null( tube.Pod ) );
+    }
+
+    [Fact]
+    public void AFusionGoggleWithoutALayoutLightsTheOneDefaultTube()
+    {
+        var host = CotiNvgHostConfig.FromDevice( Fusion( null ) );
+
+        Assert.Null( host.Layout );
+        Assert.Equal( CotiTubeSet.Bit( "mod_coti" ), host.FusionSlots );
+        Assert.Empty( host.SlotNames );
+    }
+
+    [Fact]
+    public void ANormalHostLightsNothingByItself()
+    {
+        Assert.Equal( 0, CotiNvgHostConfig.FromDevice( V1() ).FusionSlots );
+        Assert.Equal( 0, CotiNvgHostConfig.FromDevice( Quad() ).FusionSlots );
+        Assert.False( CotiNvgHostConfig.FromDevice( Quad() ).Fusion );
+    }
 }

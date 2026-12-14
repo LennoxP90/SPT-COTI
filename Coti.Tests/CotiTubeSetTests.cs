@@ -70,4 +70,20 @@ public class CotiTubeSetTests
     {
         Assert.Equal( "2", CotiTubeSet.Describe( 1 | 4 | 8, CotiLayouts.Dual ) );
     }
+
+    // A fusion goggle lights every tube of its layout with nothing fitted.
+    [Fact]
+    public void AllIsEveryTubeOfTheLayout()
+    {
+        Assert.Equal( 1, CotiTubeSet.All( CotiLayouts.Mono ) );
+        Assert.Equal( 3, CotiTubeSet.All( CotiLayouts.Dual ) );
+        Assert.Equal( 3, CotiTubeSet.All( CotiLayouts.Pvs5a ) );
+        Assert.Equal( 15, CotiTubeSet.All( CotiLayouts.Quad ) );
+    }
+
+    [Fact]
+    public void AllWithoutALayoutIsTheOneDefaultTube()
+    {
+        Assert.Equal( CotiTubeSet.Bit( "mod_coti" ), CotiTubeSet.All( null ) );
+    }
 }

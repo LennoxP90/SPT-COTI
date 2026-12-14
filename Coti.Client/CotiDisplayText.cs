@@ -155,12 +155,39 @@ namespace Coti.Client
                 image.width, image.height, out rect ) )
           continue;
 
-        Graphics.DrawTexture(
+        DrawTexture(
             new Rect( rect.X * width, ( 1f - rect.Y - rect.Height ) * height, rect.Width * width, rect.Height * height ),
             image );
       }
 
       GL.PopMatrix();
+    }
+
+    /// <summary>
+    /// Graphics.DrawTexture(Rect, Texture). On 5.0 the interop's DrawTextureImpl (SPT Il2CppInterop 1.6.7) fills its
+    /// argument struct through a null box and throws on every call, so this builds the struct itself and makes the
+    /// same internal call with the same values.
+    /// </summary>
+    private static void DrawTexture( Rect screenRect, Texture image )
+    {
+#if SPT50
+      var args = new Internal_DrawTextureArguments
+      {
+        screenRect = screenRect,
+        sourceRect = new Rect( 0f, 0f, 1f, 1f ),
+        color = new Color32( 128, 128, 128, 128 ),
+        leftBorderColor = Color.black,
+        topBorderColor = Color.black,
+        rightBorderColor = Color.black,
+        bottomBorderColor = Color.black,
+        pass = -1,
+        texture = image,
+        smoothCorners = true,
+      };
+      Graphics.Internal_DrawTexture( ref args );
+#else
+      Graphics.DrawTexture( screenRect, image );
+#endif
     }
 
     /// <summary>

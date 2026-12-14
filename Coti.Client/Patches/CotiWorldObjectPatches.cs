@@ -1,7 +1,6 @@
 using System.Reflection;
 using EFT.Interactive;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 
 namespace Coti.Client.Patches
 {

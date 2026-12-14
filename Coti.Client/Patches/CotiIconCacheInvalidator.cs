@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 
 namespace Coti.Client.Patches
 {
@@ -33,10 +32,20 @@ namespace Coti.Client.Patches
       return EftCompat.GetItemIconMethod();
     }
 
+    /// <summary>
+    /// Declared by its real type everywhere but 4.0, where the declaring type is PUA-named. On 5.0
+    /// that matters beyond tidiness: Harmony marshals an il2cpp argument by its declared type, so
+    /// an `object` here reaches the RemoveFromIconCaches cast as something Il2CppInterop never
+    /// wrapped.
+    /// </summary>
     [PatchPrefix]
+#if SPT40
     private static void Prefix( object __instance, Item item )
+#else
+    private static void Prefix( ItemIconCreator __instance, Item item )
+#endif
     {
-      if( !CotiWorldViewPatch.CarriesCoti( item, Site ) )
+      if( !CotiWorldViewDressing.CarriesCoti( item, Site ) )
         return;
 
       CotiPatchGuard.Run( Site, () => Invalidate( __instance, item ) );

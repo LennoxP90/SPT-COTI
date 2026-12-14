@@ -4,7 +4,6 @@ using System.Reflection;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using UnityEngine;
 
 namespace Coti.Client.Patches
@@ -23,25 +22,48 @@ namespace Coti.Client.Patches
   {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT50
+      // AttachMods is inlined into AssembleMods on EFT 1.2.0.47888, so its detour never runs. See EftCompat.
+      return EftCompat.AssembleModsMethod();
+#else
       return EftCompat.AttachModsMethod();
+#endif
     }
 
     /// <summary>
     /// A prefix on an async method runs before the state machine starts, which is the window
     /// needed: this work is synchronous and only has to finish before AttachMods' first loop.
+    ///
+    /// The parameters are declared by their real types on every line but 4.0, where the declaring
+    /// types are PUA-named and there is nothing to name. That is not cosmetic on 5.0: Harmony
+    /// marshals an il2cpp argument by its DECLARED type, and `object` gives Il2CppInterop nothing
+    /// to wrap, so the body receives something the reflection accessors below cannot read. The
+    /// bodies still take object because they are shared with the 4.0 line.
     /// </summary>
     [PatchPrefix]
+#if SPT40
     private static void Prefix( object containerCollection, object collectionView )
     {
-      CotiPatchGuard.Run( "CotiMountBonePatch", () => Mount( containerCollection, collectionView ) );
+      CotiPatchGuard.Run( "CotiMountBonePatch", () => Mount( containerCollection, EftCompat.ViewGameObject( collectionView ) ) );
     }
-
-    private static void Mount( object containerCollection, object collectionView )
+#elif SPT50
+    private static void Prefix( ContainerCollection collection, GameObject itemGameObject, Transform weaponHierarchy )
     {
-      if( containerCollection == null || collectionView == null )
+      CotiPatchGuard.Run( "CotiMountBonePatch",
+          () => Mount( collection, EftCompat.AssembleModsRoot( itemGameObject, weaponHierarchy ) ) );
+    }
+#else
+    private static void Prefix( ContainerCollection containerCollection, ContainerCollectionView collectionView )
+    {
+      CotiPatchGuard.Run( "CotiMountBonePatch", () => Mount( containerCollection, EftCompat.ViewGameObject( collectionView ) ) );
+    }
+#endif
+
+    private static void Mount( object containerCollection, GameObject gameObject )
+    {
+      if( containerCollection == null )
         return;
 
-      var gameObject = EftCompat.ViewGameObject( collectionView );
       var root = gameObject == null ? null : gameObject.transform;
       if( root == null )
         return;

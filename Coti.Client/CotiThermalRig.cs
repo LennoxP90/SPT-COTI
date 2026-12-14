@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Coti.Client
 {
@@ -85,7 +85,7 @@ namespace Coti.Client
 
         // ThermalVision's buffers: in a forward camera with no G-buffer they can draw over the finished frame. The
         // volumetric renderer is already off from Clone.
-        camera.RemoveAllCommandBuffers();
+        EftCompat.RemoveAllCommandBuffers( camera );
 
         // Kept on the clone for ThermalVision.Awake (see StripComponentNames), but it resamples the finished image,
         // alpha included, and alpha is each surface's distance: at a scope's zoom it shortens distances and the
@@ -234,9 +234,9 @@ namespace Coti.Client
     /// </summary>
     internal static void EnsureVolumetricLightRenderer( GameObject go, ThermalVision thermal )
     {
-      var field = EftCompat.VolumetricLightRendererField();
+      var member = EftCompat.VolumetricLightRendererAccess();
 
-      if( field.GetValue( thermal ) != null )
+      if( member.Get( thermal ) != null )
         return;
 
       var renderer = go.GetComponent<VolumetricLightRenderer>();
@@ -254,7 +254,7 @@ namespace Coti.Client
         renderer.enabled = false;
       }
 
-      field.SetValue( thermal, renderer );
+      member.Set( thermal, renderer );
 
       Plugin.Log.LogWarning(
           $"[COTI] {go.name} had no VolumetricLightRenderer - added one, since " +

@@ -6,7 +6,7 @@ using System.Reflection;
 using EFT.CameraControl;
 using HarmonyLib;
 using UnityEngine;
-#if SPT41
+#if !SPT40
 using EFT;
 using EFT.InventoryLogic;
 using EFT.Utilities;
@@ -234,6 +234,27 @@ namespace Coti.Client
       return AccessTools.Method( typeof( ObjectsFactory ), nameof( ObjectsFactory.AttachMods ) );
     }
 
+#if SPT50
+    /// <summary>
+    /// AttachMods' only caller. On EFT 1.2.0.47888 il2cpp inlined AttachMods' stub into it, so a detour on AttachMods
+    /// never runs; this one does.
+    /// </summary>
+    internal static MethodBase AssembleModsMethod()
+    {
+      return AccessTools.Method( typeof( ObjectsFactory ), nameof( ObjectsFactory.AssembleMods ) );
+    }
+
+    /// <summary>
+    /// The GameObject AssembleMods builds its ContainerCollectionView on, and so the one AttachMods searches for slot
+    /// bones: the weapon hierarchy for a hands item, the item's own object otherwise. A goggle host never has a weapon
+    /// hierarchy, and a weapon has no COTI slot, so the player half of the game's test is left out.
+    /// </summary>
+    internal static GameObject AssembleModsRoot( GameObject itemGameObject, Transform weaponHierarchy )
+    {
+      return weaponHierarchy != null ? weaponHierarchy.gameObject : itemGameObject;
+    }
+#endif
+
     internal static MethodBase InsertItemMethod()
     {
       // Nested type, so it cannot be named directly - AccessTools.Inner finds SlotView inside
@@ -421,25 +442,13 @@ namespace Coti.Client
     /// check. Named _volumetricLightRenderer on 4.1 and volumetricLightRenderer_0 on 4.0, so it is
     /// found by type instead - it is the only field of that type on either build.
     /// </summary>
-    private static FieldInfo _volumetricLightRendererField;
+    private static CotiMemberAccess _volumetricLightRendererAccess;
 
-    internal static FieldInfo VolumetricLightRendererField()
+    internal static CotiMemberAccess VolumetricLightRendererAccess()
     {
-        if( _volumetricLightRendererField != null )
-            return _volumetricLightRendererField;
-
-        var hits = typeof( ThermalVision )
-                   .GetFields( AccessTools.all )
-                   .Where( f => f.FieldType == typeof( VolumetricLightRenderer ) )
-                   .ToList();
-
-        if( hits.Count != 1 )
-        {
-            throw new InvalidOperationException(
-                $"[COTI] expected exactly one VolumetricLightRenderer field on ThermalVision, found {hits.Count}" );
-        }
-
-        return _volumetricLightRendererField = hits[0];
+        return _volumetricLightRendererAccess ??= CotiMemberAccess.OfType(
+            typeof( ThermalVision ), typeof( VolumetricLightRenderer ),
+            "ThermalVision", declaredOnly: false );
     }
 
     private static MethodBase _toggleGogglesMethod;
@@ -593,10 +602,33 @@ namespace Coti.Client
       return view.GameObject;
     }
 
+#if SPT50
+    /// <summary>
+    /// il2cpp hands back Il2CppSystem.Collections.Generic.IEnumerable, which is unrelated to the
+    /// BCL interface of the same name. foreach works over it, but it cannot BE one, so it is
+    /// copied into a plain list and the caller stays identical on every build.
+    /// </summary>
+    internal static IEnumerable Containers( object containerCollection )
+    {
+      var containers = ( (ContainerCollection)containerCollection ).Containers;
+      var materialised = new List<IContainer>();
+      if( containers == null )
+        return materialised;
+
+      foreach( var container in containers )
+      {
+        if( container != null )
+          materialised.Add( container );
+      }
+
+      return materialised;
+    }
+#else
     internal static IEnumerable Containers( object containerCollection )
     {
       return ( (ContainerCollection)containerCollection ).Containers;
     }
+#endif
 
     // Bound at compile time here, so these exist only to keep the probe's resolver list the same
     // shape on both builds - a resolver covered on 4.0 and invisible on 4.1 is how a coverage gap
@@ -636,19 +668,18 @@ namespace Coti.Client
       return AccessTools.Method( typeof( EFT.Player ), nameof( EFT.Player.ToggleGoggles ) );
     }
 
-    internal static FieldInfo VolumetricLightRendererField()
+    internal static CotiMemberAccess VolumetricLightRendererAccess()
     {
-      var field = AccessTools.Field( typeof( ThermalVision ), "_volumetricLightRenderer" );
-      if( field == null )
-      {
-        throw new InvalidOperationException(
-            "[COTI] ThermalVision has no _volumetricLightRenderer field" );
-      }
-
-      return field;
+      return CotiMemberAccess.Named(
+          typeof( ThermalVision ), "_volumetricLightRenderer", "ThermalVision" );
     }
     internal static Type CameraManagerType => typeof( CameraManager );
+#if SPT50
+    // 1.3.5 serves both managers through interfaces, each backed by a Mono or a RenderStack class.
+    internal static Type OpticCameraManagerType => typeof( IOpticCameraManager );
+#else
     internal static Type OpticCameraManagerType => typeof( OpticCameraManager );
+#endif
 
     // Bound at compile time here, so these exist only to keep the probe's resolver list the same
     // shape on both builds - see the note on GetItemHashMethod above.
@@ -664,17 +695,121 @@ namespace Coti.Client
 
     internal static PropertyInfo OpticCameraManagerProperty()
     {
+#if SPT50
+      return AccessTools.Property( typeof( ICameraManager ), nameof( ICameraManager.OpticCameraManager ) );
+#else
       return AccessTools.Property( typeof( CameraManager ), nameof( CameraManager.OpticCameraManager ) );
+#endif
     }
 
     internal static PropertyInfo OpticCameraProperty()
     {
-      return AccessTools.Property( typeof( OpticCameraManager ), nameof( OpticCameraManager.Camera ) );
+      return AccessTools.Property( OpticCameraManagerType, "Camera" );
     }
 
     internal static PropertyInfo CurrentOpticSightProperty()
     {
-      return AccessTools.Property( typeof( OpticCameraManager ), nameof( OpticCameraManager.CurrentOpticSight ) );
+      return AccessTools.Property( OpticCameraManagerType, "CurrentOpticSight" );
+    }
+
+    // EFT 1.3.5 strips every engine method the game never calls, and the interop's rebuilt copies throw "ICall ... was
+    // not resolved" (Il2CppLint IL014). These route the ones COTI needs to a member the game ships, or skip them.
+
+    /// <summary>Sets a material's RenderType override. 1.3.5 strips it: false, the material keeps its shader's own tag.</summary>
+    internal static bool SetRenderType( Material material, string tag )
+    {
+#if SPT50
+      return false;
+#else
+      material.SetOverrideTag( "RenderType", tag );
+      return true;
+#endif
+    }
+
+    /// <summary>Whether a renderer's per-material property blocks can be read (1.3.5 strips it and isEmpty).</summary>
+#if SPT50
+    internal const bool PerMaterialBlocks = false;
+#else
+    internal const bool PerMaterialBlocks = true;
+#endif
+
+    /// <summary>Whether Font's glyph calls exist (1.3.5 strips RequestCharactersInTexture and GetCharacterInfo).</summary>
+#if SPT50
+    internal const bool FontGlyphs = false;
+#else
+    internal const bool FontGlyphs = true;
+#endif
+
+    internal static AssetBundle LoadBundle( string path )
+    {
+#if SPT50
+      return AssetBundle.LoadFromFileAsync( path ).assetBundle;
+#else
+      return AssetBundle.LoadFromFile( path );
+#endif
+    }
+
+    internal static void RemoveAllCommandBuffers( Camera camera )
+    {
+#if SPT50
+      foreach( UnityEngine.Rendering.CameraEvent e in Enum.GetValues( typeof( UnityEngine.Rendering.CameraEvent ) ) )
+        camera.RemoveCommandBuffers( e );
+#else
+      camera.RemoveAllCommandBuffers();
+#endif
+    }
+
+    /// <summary>A renderer's mesh-space box; 1.3.5 strips Renderer.localBounds, so 5.0 reads the mesh's or the skin's.</summary>
+    internal static Bounds LocalBounds( Renderer renderer )
+    {
+#if SPT50
+      // localBounds on a skin is Renderer's stripped getter too.
+      if( renderer is SkinnedMeshRenderer skin && skin.sharedMesh != null )
+        return skin.sharedMesh.bounds;
+      var mesh = renderer.GetComponent<MeshFilter>()?.sharedMesh;
+      return mesh != null ? mesh.bounds : new Bounds( renderer.transform.InverseTransformPoint( renderer.bounds.center ), Vector3.zero );
+#else
+      return renderer.localBounds;
+#endif
+    }
+
+    internal static void CopyCullSpherical( Camera to, Camera from )
+    {
+#if !SPT50
+      to.layerCullSpherical = from.layerCullSpherical;
+#endif
+    }
+
+    internal static Texture TerrainHoles( TerrainData data )
+    {
+#if SPT50
+      return null;
+#else
+      return data.holesTexture;
+#endif
+    }
+
+    /// <summary>
+    /// A submesh's mesh-space box. The 1.3.5 player strips Mesh.GetSubMesh's native call, which the game never makes,
+    /// so 5.0 takes the whole mesh's box: coarser, so a red dot window may be judged to cover a lens it only sits near.
+    /// </summary>
+    internal static Bounds SubMeshBounds( Mesh mesh, int index )
+    {
+#if SPT50
+      return mesh.bounds;
+#else
+      return mesh.GetSubMesh( index ).bounds;
+#endif
+    }
+
+    /// <summary>A collimator's lens renderer: a property on 1.3.5, the serialized field before.</summary>
+    internal static Renderer CollimatorLens( CollimatorSight sight )
+    {
+#if SPT50
+      return sight.Renderer;
+#else
+      return sight.CollimatorMeshRenderer;
+#endif
     }
 
     internal static bool TryGetOptic( out Camera camera, out OpticSight sight )
@@ -712,57 +847,36 @@ namespace Coti.Client
       return AccessTools.Method( ItemSpecificationPanelType, "Show" );
     }
 
-    internal static FieldInfo InteractionButtonsContainerField()
+    internal static CotiMemberAccess InteractionButtonsContainerAccess()
     {
-      var field = AccessTools.Field( ItemSpecificationPanelType, "_interactionButtonsContainer" );
-      if( field == null )
-        throw new InvalidOperationException( "[COTI] ItemSpecificationPanel has no _interactionButtonsContainer field" );
-
-      return field;
+      return CotiMemberAccess.Named(
+          ItemSpecificationPanelType, "_interactionButtonsContainer", "ItemSpecificationPanel" );
     }
 
     /// <summary>
-    /// The inspected item. Named _item on 4.1 and item_0 on 4.0, so resolved by shape: the one field
-    /// of type EFT.InventoryLogic.Item declared directly on the class. The nested FakeSlot helper
-    /// carries a same-typed field, but DeclaredOnly on the outer type never sees it.
+    /// The inspected item. Named _item on 4.1 and item_0 on 4.0, so resolved by shape rather than
+    /// by name: the one member of type EFT.InventoryLogic.Item declared directly on the class. The
+    /// nested FakeSlot helper carries a same-typed member, but DeclaredOnly never sees it.
     /// </summary>
-    private static FieldInfo _inspectedItemField;
+    private static CotiMemberAccess _inspectedItemAccess;
 
-    internal static FieldInfo InspectedItemField()
+    internal static CotiMemberAccess InspectedItemAccess()
     {
-      if( _inspectedItemField != null )
-        return _inspectedItemField;
-
-      var hits = ItemSpecificationPanelType
-                 .GetFields( AccessTools.all | BindingFlags.DeclaredOnly )
-                 .Where( f => f.FieldType == typeof( EFT.InventoryLogic.Item ) )
-                 .ToList();
-
-      if( hits.Count != 1 )
-      {
-        throw new InvalidOperationException(
-            $"[COTI] expected exactly one Item field declared on ItemSpecificationPanel, found {hits.Count}" );
-      }
-
-      return _inspectedItemField = hits[0];
+      return _inspectedItemAccess ??= CotiMemberAccess.OfType(
+          ItemSpecificationPanelType, typeof( EFT.InventoryLogic.Item ),
+          "ItemSpecificationPanel", declaredOnly: true );
     }
 
-    internal static FieldInfo ButtonTemplateField()
+    internal static CotiMemberAccess ButtonTemplateAccess()
     {
-      var field = AccessTools.Field( typeof( EFT.UI.InteractionButtonsContainer ), "_buttonTemplate" );
-      if( field == null )
-        throw new InvalidOperationException( "[COTI] InteractionButtonsContainer has no _buttonTemplate field" );
-
-      return field;
+      return CotiMemberAccess.Named(
+          typeof( EFT.UI.InteractionButtonsContainer ), "_buttonTemplate", "InteractionButtonsContainer" );
     }
 
-    internal static FieldInfo ButtonsContainerField()
+    internal static CotiMemberAccess ButtonsContainerAccess()
     {
-      var field = AccessTools.Field( typeof( EFT.UI.InteractionButtonsContainer ), "_buttonsContainer" );
-      if( field == null )
-        throw new InvalidOperationException( "[COTI] InteractionButtonsContainer has no _buttonsContainer field" );
-
-      return field;
+      return CotiMemberAccess.Named(
+          typeof( EFT.UI.InteractionButtonsContainer ), "_buttonsContainer", "InteractionButtonsContainer" );
     }
 
 #if SPT40
@@ -842,8 +956,21 @@ namespace Coti.Client
           new[]
           {
               typeof( string ), typeof( string ), typeof( EFT.UI.SimpleContextMenuButton ), typeof( RectTransform ),
-              typeof( Sprite ), typeof( Action ), typeof( Action ), typeof( bool ), typeof( bool ),
+              typeof( Sprite ), typeof( GameAction ), typeof( GameAction ), typeof( bool ), typeof( bool ),
           } );
+    }
+
+    /// <summary>
+    /// A callback in the delegate type the game's methods declare: System.Action on Mono,
+    /// Il2CppSystem.Action under il2cpp, which no managed delegate converts to implicitly.
+    /// </summary>
+    internal static GameAction ToGameAction( Action action )
+    {
+#if SPT50
+      return Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<GameAction>( action );
+#else
+      return action;
+#endif
     }
 
     internal static MethodBase BindButtonMethod()

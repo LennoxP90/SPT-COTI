@@ -35,17 +35,17 @@ namespace Coti.Client
       if( item == null )
         return;
 
-      item.GetComponentsInChildren( true, Renderers );
+      item.ChildrenInto( true, Renderers );
       foreach( var renderer in Renderers )
       {
-        renderer.GetSharedMaterials( Materials );
+        renderer.SharedMaterialsInto( Materials );
         foreach( var material in Materials )
         {
           var tag = material != null ? material.GetTag( RenderType, false ) : null;
           if( !CotiRenderTypeTag.IsGlassTag( tag ) )
             continue;
           Hidden.Add( new KeyValuePair<Material, string>( material, tag ) );
-          material.SetOverrideTag( RenderType, CotiRenderTypeTag.SeenThrough );
+          EftCompat.SetRenderType( material, CotiRenderTypeTag.SeenThrough );
         }
       }
       Renderers.Clear();
@@ -59,7 +59,7 @@ namespace Coti.Client
     {
       foreach( var entry in Hidden )
         if( entry.Key != null )
-          entry.Key.SetOverrideTag( RenderType, entry.Value );
+          EftCompat.SetRenderType( entry.Key, entry.Value );
       Hidden.Clear();
     }
   }

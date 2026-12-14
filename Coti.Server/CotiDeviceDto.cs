@@ -78,6 +78,11 @@ public class CotiDeviceDto
   [JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
   public CotiTextBlockDto? Text { get; set; }
 
+  // Written only when true, so a normal device file never gains the key.
+  [JsonPropertyName( "fusion" )]
+  [JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingDefault )]
+  public bool Fusion { get; set; }
+
   public static CotiDeviceDto FromShared( CotiDeviceFile source )
   {
     var dto = new CotiDeviceDto
@@ -92,6 +97,7 @@ public class CotiDeviceDto
       Layout = source.Layout,
       Tubes = CotiTubeDto.FromShared( source.Tubes ),
       Text = CotiTextBlockDto.FromShared( source.Text ),
+      Fusion = source.Fusion,
     };
 
     foreach( var host in source.Hosts )
@@ -119,6 +125,7 @@ public class CotiDeviceDto
       Layout = Layout,
       Tubes = CotiTubeDto.ToShared( Tubes ),
       Text = Text?.ToShared(),
+      Fusion = Fusion,
     };
 
     if( Hosts == null )

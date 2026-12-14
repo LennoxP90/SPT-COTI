@@ -10,12 +10,37 @@ using ServerTable = Coti.Server.CotiHostTableDto;
 using ServerPublishResult = Coti.Server.CotiPublishResultDto;
 
 /// <summary>
-/// The server serialises with System.Text.Json, which is case-sensitive with no naming policy;
-/// the client deserialises with Newtonsoft, which is case-insensitive. A rename on the server
-/// binds the client's property to its default and throws nothing, so these tests pin the names.
+/// The server serialises with System.Text.Json, which is CASE-SENSITIVE with no naming
+/// policy; the client matches case-insensitively. So a rename on the server binds the client's
+/// property to its default and throws nothing at all. This test is the only thing that catches it.
+///
+/// The client now has TWO serialisers - Newtonsoft on the 4.x line, System.Text.Json on the 5.0
+/// line - and its DTOs carry no naming attributes, so the camelCase spelling comes from the policy
+/// in CotiJsonPolicy.*.cs rather than from the types. Every case below therefore runs under both,
+/// because a policy that is right on one line and wrong on the other is exactly the defect this
+/// file exists to prevent, and no build catches it.
 /// </summary>
 public class CotiWireContractTests
 {
+    /// <summary>
+    /// The two client policies, named as the test data shows them. The bool is which line.
+    /// </summary>
+    public static TheoryData<bool> BothClientSerialisers => new TheoryData<bool> { false, true };
+
+    private static string ClientWrites<T>(T dto, bool stj)
+    {
+        return stj
+            ? System.Text.Json.JsonSerializer.Serialize(dto, Coti.Client.CotiJsonPolicy.Stj)
+            : Newtonsoft.Json.JsonConvert.SerializeObject(dto, Coti.Client.CotiJsonPolicy.Newtonsoft);
+    }
+
+    private static T ClientReads<T>(string json, bool stj)
+    {
+        return stj
+            ? System.Text.Json.JsonSerializer.Deserialize<T>(json, Coti.Client.CotiJsonPolicy.Stj)!
+            : Newtonsoft.Json.JsonConvert.DeserializeObject<T>(json, Coti.Client.CotiJsonPolicy.Newtonsoft)!;
+    }
+
     private static CotiDeviceFile Sample()
     {
         var d = new CotiDeviceFile
@@ -35,13 +60,14 @@ public class CotiWireContractTests
         return d;
     }
 
-    [Fact]
-    public void ServerJsonDeserialisesIntoTheClientDtoWithNothingLost()
+    [Theory]
+    [MemberData(nameof(BothClientSerialisers))]
+    public void ServerJsonDeserialisesIntoTheClientDtoWithNothingLost(bool stj)
     {
         var table = new ServerTable { Devices = { ServerDto.FromShared(Sample()) } };
         var json = System.Text.Json.JsonSerializer.Serialize(table);
 
-        var back = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientTable>(json)!;
+        var back = ClientReads<ClientTable>(json, stj);
         var got = back.Devices.Single().ToShared();
         var want = Sample();
 
@@ -75,8 +101,9 @@ public class CotiWireContractTests
     /// client read. Every field carries a non-default value, so a property left bound to its
     /// default is a visible failure rather than a silent one.
     /// </summary>
-    [Fact]
-    public void ServerPublishResultDeserialisesIntoTheClientDtoWithNothingLost()
+    [Theory]
+    [MemberData(nameof(BothClientSerialisers))]
+    public void ServerPublishResultDeserialisesIntoTheClientDtoWithNothingLost(bool stj)
     {
         var want = new ServerPublishResult
         {
@@ -87,7 +114,7 @@ public class CotiWireContractTests
         };
 
         var json = System.Text.Json.JsonSerializer.Serialize(want);
-        var got = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientPublishResult>(json)!;
+        var got = ClientReads<ClientPublishResult>(json, stj);
 
         Assert.Equal(want.Ok, got.Ok);
         Assert.Equal(want.Error, got.Error);
@@ -102,11 +129,14 @@ public class CotiWireContractTests
         Assert.Equal(wantDevice.Hosts.Single().Id, gotDevice.Hosts.Single().Id);
     }
 
-    [Fact]
-    public void ClientJsonDeserialisesIntoTheServerDto()
+    [Theory]
+    [MemberData(nameof(BothClientSerialisers))]
+    public void ClientJsonDeserialisesIntoTheServerDto(bool stj)
     {
-        // The publish direction: names must bind both ways.
-        var json = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(Sample()));
+        // The publish direction, and the one the client DTOs' missing naming attributes put at
+        // risk: the server reads case-sensitively, so a client policy that wrote PascalCase would
+        // bind every field on the server to its default without raising anything.
+        var json = ClientWrites(ClientDto.FromShared(Sample()), stj);
 
         var got = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(json)!.ToShared();
 
@@ -122,13 +152,16 @@ public class CotiWireContractTests
     /// both halves of the contract are pinned here.
     /// </summary>
     [Theory]
-    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": null, "mask": null, "mount": null }""")]
-    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": [null] }""")]
-    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": [null, { "id": "111" }] }""")]
-    public void AnExplicitNullBlockConvertsInsteadOfThrowing(string json)
+    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": null, "mask": null, "mount": null }""", false)]
+    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": [null] }""", false)]
+    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": [null, { "id": "111" }] }""", false)]
+    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": null, "mask": null, "mount": null }""", true)]
+    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": [null] }""", true)]
+    [InlineData("""{ "schema": 1, "device": "x", "displayName": "X", "hosts": [null, { "id": "111" }] }""", true)]
+    public void AnExplicitNullBlockConvertsInsteadOfThrowing(string json, bool stj)
     {
         var fromServerDto = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(json)!.ToShared();
-        var fromClientDto = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(json)!.ToShared();
+        var fromClientDto = ClientReads<ClientDto>(json, stj).ToShared();
 
         foreach (var got in new[] { fromServerDto, fromClientDto })
         {
@@ -167,6 +200,47 @@ public class CotiWireContractTests
         foreach (var name in new[] { "schema", "device", "displayName", "requires", "tuned",
                                      "hosts", "mask", "mount", "anchorBone", "positionX", "centerX" })
             Assert.Contains("\"" + name + "\"", json);
+    }
+
+    /// <summary>
+    /// The same names, written by the CLIENT. The server's come from [JsonPropertyName] on every
+    /// property; the client's come from a naming policy and nothing else, so this is the assertion
+    /// that the policy is actually applied. A missing or mis-set policy writes "Schema"/"Device"
+    /// here, compiles, and fails only at the server on the publish route.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothClientSerialisers))]
+    public void EveryClientWireNameIsLowerCamelCaseToo(bool stj)
+    {
+        var json = ClientWrites(ClientDto.FromShared(Sample()), stj);
+
+        foreach (var name in new[] { "schema", "device", "displayName", "requires", "tuned",
+                                     "hosts", "mask", "mount", "anchorBone", "positionX", "centerX" })
+            Assert.Contains("\"" + name + "\"", json);
+
+        // And nothing PascalCase slipped through beside them.
+        foreach (var name in new[] { "Schema", "Device", "DisplayName", "Hosts", "Mask", "Mount", "AnchorBone" })
+            Assert.DoesNotContain("\"" + name + "\"", json);
+    }
+
+    /// <summary>
+    /// The two client policies must write the same bytes. They are configured in separate files
+    /// that no single client build compiles together, so this assembly is the only place the
+    /// question can be asked at all.
+    /// </summary>
+    [Fact]
+    public void BothClientSerialisersWriteTheSameJson()
+    {
+        var dto = ClientDto.FromShared(Sample());
+
+        var newtonsoft = System.Text.Json.JsonSerializer.Serialize(
+            System.Text.Json.JsonSerializer.Deserialize<ServerDto>(ClientWrites(dto, stj: false))!);
+        var stj = System.Text.Json.JsonSerializer.Serialize(
+            System.Text.Json.JsonSerializer.Deserialize<ServerDto>(ClientWrites(dto, stj: true))!);
+
+        // Normalised through the server DTO rather than compared raw, because property ORDER and
+        // number formatting differ between the two libraries and neither matters on the wire.
+        Assert.Equal(newtonsoft, stj);
     }
 
     [Fact]
@@ -295,7 +369,7 @@ public class CotiWireContractTests
     {
         var json = System.Text.Json.JsonSerializer.Serialize(new ServerTable { Devices = { ServerDto.FromShared(MultiTube()) } });
 
-        var got = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientTable>(json)!.Devices.Single().ToShared();
+        var got = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientTable>(json, Coti.Client.CotiJsonPolicy.Newtonsoft)!.Devices.Single().ToShared();
 
         AssertSameTubes(MultiTube(), got);
     }
@@ -303,7 +377,7 @@ public class CotiWireContractTests
     [Fact]
     public void TubesCrossFromClientToServerWithNothingLost()
     {
-        var json = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(MultiTube()));
+        var json = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(MultiTube()), Coti.Client.CotiJsonPolicy.Newtonsoft);
 
         var got = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(json)!.ToShared();
 
@@ -330,7 +404,7 @@ public class CotiWireContractTests
     {
         // A v1 device keeps 3.2.0's shape on the wire and in files, whatever options the writer uses.
         var fromServer = System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(Sample()));
-        var fromClient = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(Sample()));
+        var fromClient = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(Sample()), Coti.Client.CotiJsonPolicy.Newtonsoft);
 
         foreach (var json in new[] { fromServer, fromClient })
         {
@@ -347,7 +421,7 @@ public class CotiWireContractTests
         device.Tubes!.Remove("tube_1");
 
         var fromServer = System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(device));
-        var fromClient = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(device));
+        var fromClient = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(device), Coti.Client.CotiJsonPolicy.Newtonsoft);
 
         foreach (var json in new[] { fromServer, fromClient })
         {
@@ -367,7 +441,7 @@ public class CotiWireContractTests
         device.Text = new CotiTextBlock { Y = -0.1f };
 
         var fromServer = System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(device));
-        var fromClient = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(device));
+        var fromClient = Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(device), Coti.Client.CotiJsonPolicy.Newtonsoft);
 
         foreach (var json in new[] { fromServer, fromClient })
         {
@@ -377,7 +451,7 @@ public class CotiWireContractTests
             Assert.DoesNotContain("\"edge\"", json);
         }
 
-        var toClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(fromServer)!.ToShared();
+        var toClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(fromServer, Coti.Client.CotiJsonPolicy.Newtonsoft)!.ToShared();
         var toServer = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(fromClient)!.ToShared();
 
         foreach (var got in new[] { toClient, toServer })
@@ -426,7 +500,7 @@ public class CotiWireContractTests
         """;
 
         var fromServer = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(json)!.ToShared();
-        var fromClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(json)!.ToShared();
+        var fromClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(json, Coti.Client.CotiJsonPolicy.Newtonsoft)!.ToShared();
 
         foreach (var got in new[] { fromServer, fromClient })
         {
@@ -456,7 +530,7 @@ public class CotiWireContractTests
         var json = """{ "schema": 1, "device": "x", "displayName": "X", "hosts": [ { "id": "111" } ], "mask": { "radius": 0.27 }, "mount": {}, "layout": "dual", "tubes": """ + tubes + " }";
 
         var fromServer = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(json)!.ToShared();
-        var fromClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(json)!.ToShared();
+        var fromClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(json, Coti.Client.CotiJsonPolicy.Newtonsoft)!.ToShared();
 
         foreach (var device in new[] { fromServer, fromClient })
         {
@@ -480,5 +554,59 @@ public class CotiWireContractTests
         Assert.Equal(1f, server.Scale);
         Assert.Equal(1f, client.Scale);
         Assert.Equal(0.1f, client.Dx);
+    }
+
+    [Fact]
+    public void FusionCrossesBothWays()
+    {
+        var device = Sample();
+        device.Fusion = true;
+
+        var toClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(
+            System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(device)))!.ToShared();
+        var toServer = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(device)))!.ToShared();
+
+        Assert.True(toClient.Fusion);
+        Assert.True(toServer.Fusion);
+    }
+
+    [Fact]
+    public void ANormalDeviceWritesNoFusionKeyFromEitherHalf()
+    {
+        // A file the mount editor saves must not gain a key older releases never wrote.
+        Assert.DoesNotContain("fusion", System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(Sample())));
+        Assert.DoesNotContain("fusion", Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(Sample())));
+    }
+
+    [Fact]
+    public void AHandAuthoredFusionFileParsesInBothHalvesWithoutMountOrTubes()
+    {
+        const string json = """
+            {
+              "schema": 1, "device": "com.wtt.cag_psq42", "displayName": "PSQ-42", "requires": "com.wtt.cag",
+              "tuned": true, "fusion": true,
+              "hosts": [ { "id": "6af9ccf0250e9b143053f7c8", "prefab": "nvg_l3_psq42.bundle" } ],
+              "mask": { "centerX": 0.5353, "centerY": 0.4991, "radius": 0.27362, "feather": 0.01 },
+              "layout": "dual"
+            }
+            """;
+
+        var server = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(json)!;
+        var client = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(json)!;
+
+        // The server's file reader rejects only an explicit null block; a missing mount is a default one.
+        Assert.NotNull(server.Mount);
+
+        foreach (var device in new[] { server.ToShared(), client.ToShared() })
+        {
+            var merged = CotiDeviceMerge.Merge(new[] { new CotiParsedFile { Path = "psq42.json", Device = device } });
+
+            var kept = Assert.Single(merged.Devices);
+            Assert.True(kept.Fusion);
+            Assert.Equal("dual", kept.Layout);
+            Assert.Null(kept.Tubes);
+            Assert.Empty(merged.Warnings);
+        }
     }
 }

@@ -28,6 +28,8 @@ namespace Coti.Client
     private const string GlowBakeShaderName = "Coti/GlowBake";
     private const string ScopeHoleShaderName = "Coti/ScopeHole";
     private const string ScopeVignetteShaderName = "Coti/ScopeVignette";
+    private const string OccluderShaderName = "Coti/Occluder";
+    private const string GlassMirrorShaderName = "Coti/GlassMirror";
 
     private static AssetBundle _bundle;
     private static Shader _overlay;
@@ -37,6 +39,8 @@ namespace Coti.Client
     private static Shader _glowBake;
     private static Shader _scopeHole;
     private static Shader _scopeVignette;
+    private static Shader _occluder;
+    private static Shader _glassMirror;
     private static Font _sightFont;
     private static bool _attempted;
 
@@ -112,6 +116,28 @@ namespace Coti.Client
       }
     }
 
+    /// <summary>A cold surface drawn where a RenderType cannot be overridden (CotiThermalOccluders), or null with a bundle that predates it.</summary>
+    internal static Shader Occluder
+    {
+      get
+      {
+        if( !_attempted )
+          Load();
+        return _occluder;
+      }
+    }
+
+    /// <summary>Glass mirroring bodies, drawn where a RenderType cannot be overridden, or null with a bundle that predates it.</summary>
+    internal static Shader GlassMirror
+    {
+      get
+      {
+        if( !_attempted )
+          Load();
+        return _glassMirror;
+      }
+    }
+
     /// <summary>The riser's sight text font (CotiSightFont), a dynamic font with its own material, or null with a bundle that predates it.</summary>
     internal static Font SightFont
     {
@@ -164,17 +190,17 @@ namespace Coti.Client
 
         _loadedPath = path;
 
-        _bundle = AssetBundle.LoadFromFile( path );
+        _bundle = EftCompat.LoadBundle( path );
 
         if( _bundle == null )
         {
           Plugin.Log.LogError(
               $"[COTI] AssetBundle.LoadFromFile returned null for {path}. Most likely the " +
-              "bundle was built with a different Unity version than the game's 2019.4.39f1." );
+              "bundle was built with a different Unity version than this game build." );
           return;
         }
 
-        var materials = _bundle.LoadAllAssets<Material>();
+        var materials = CotiUnityInterop.LoadMaterials( _bundle );
         var verbose = Plugin.Config != null && Plugin.Config.VerboseLogging;
         // By shader name: the bundle carries one material per shader, in no guaranteed order.
         for( var i = 0; i < materials.Length; i++ )
@@ -196,6 +222,22 @@ namespace Coti.Client
             _scopeHole = shader;
             if( verbose )
               Plugin.Log.LogInfo( $"[COTI] Loaded scope hole shader '{shader.name}' (isSupported={shader.isSupported})" );
+            continue;
+          }
+
+          if( shader.name == GlassMirrorShaderName )
+          {
+            _glassMirror = shader;
+            if( verbose )
+              Plugin.Log.LogInfo( $"[COTI] Loaded glass mirror shader '{shader.name}' (isSupported={shader.isSupported})" );
+            continue;
+          }
+
+          if( shader.name == OccluderShaderName )
+          {
+            _occluder = shader;
+            if( verbose )
+              Plugin.Log.LogInfo( $"[COTI] Loaded occluder shader '{shader.name}' (isSupported={shader.isSupported})" );
             continue;
           }
 
@@ -238,12 +280,12 @@ namespace Coti.Client
           }
         }
 
-        var fonts = _bundle.LoadAllAssets<Font>();
+        var fonts = CotiUnityInterop.LoadFonts( _bundle );
         _sightFont = fonts.Length > 0 ? fonts[0] : null;
         KeepLoaded( _sightFont );
         KeepLoaded( _sightFont != null ? _sightFont.material : null );
 
-        var shaders = _overlay != null ? new Shader[0] : _bundle.LoadAllAssets<Shader>();
+        var shaders = _overlay != null ? new Shader[0] : CotiUnityInterop.LoadShaders( _bundle );
 
         for( var i = 0; i < shaders.Length; i++ )
         {

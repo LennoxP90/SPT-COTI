@@ -35,7 +35,7 @@ namespace Coti.Shared
 
     /// <summary>
     /// A lit flashlight's head over the air, in degrees: LEDs run far cooler than a lamp's bulb. One value for every
-    /// weapon light, set by eye across all of them at once.
+    /// weapon light, set by eye across all of them at once (the design notes).
     /// </summary>
     public const float FlashlightWarmth = 1.5f;
 

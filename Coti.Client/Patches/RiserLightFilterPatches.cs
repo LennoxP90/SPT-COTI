@@ -6,8 +6,10 @@ using Coti.Shared;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using UnityEngine;
+#if SPT50
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#endif
 
 namespace Coti.Client.Patches
 {
@@ -66,6 +68,20 @@ namespace Coti.Client.Patches
       return AccessTools.Method( typeof( FirearmHandsInputTranslator ), "GetCurrentLightStates" );
     }
 
+    // il2cpp hands the array back as its own type, so the 5.0 postfix filters a managed copy and wraps it again.
+#if SPT50
+    [PatchPostfix]
+    private static void Postfix( FirearmHandsInputTranslator __instance, ref Il2CppReferenceArray<LightsState> __result )
+    {
+      var states = __result;
+      CotiPatchGuard.Run( "RiserTacticalKeysPatch", () =>
+      {
+        if( states != null )
+          states = RiserLights.WithoutRiser( __instance._controller?.Item, states.ToArray() );
+      } );
+      __result = states;
+    }
+#else
     [PatchPostfix]
     private static void Postfix( FirearmHandsInputTranslator __instance, ref LightsState[] __result )
     {
@@ -73,6 +89,7 @@ namespace Coti.Client.Patches
       CotiPatchGuard.Run( "RiserTacticalKeysPatch", () => states = RiserLights.WithoutRiser( __instance._controller?.Item, states ) );
       __result = states;
     }
+#endif
   }
 
   /// <summary>
@@ -86,8 +103,13 @@ namespace Coti.Client.Patches
     [ThreadStatic]
     internal static bool Releasing;
 
+#if SPT50
+    // The interop exposes the private field as a property; Harmony's FieldRefAccess finds no field.
+    private static IFirearmHandsController Hands( GamePlayerOwner owner ) => owner._firearmHandsController;
+#else
     private static readonly AccessTools.FieldRef<GamePlayerOwner, IFirearmHandsController> Hands =
       AccessTools.FieldRefAccess<GamePlayerOwner, IFirearmHandsController>( "_firearmHandsController" );
+#endif
 
     protected override MethodBase GetTargetMethod()
     {
@@ -125,9 +147,25 @@ namespace Coti.Client.Patches
 
     protected override MethodBase GetTargetMethod()
     {
+#if SPT50
+      return AccessTools.DeclaredMethod( _controller, "SetLightsState", new[] { typeof( Il2CppReferenceArray<LightsState> ), typeof( bool ), typeof( bool ) } );
+#else
       return AccessTools.DeclaredMethod( _controller, "SetLightsState", new[] { typeof( LightsState[] ), typeof( bool ), typeof( bool ) } );
+#endif
     }
 
+#if SPT50
+    [PatchPrefix]
+    private static void Prefix( Player.FirearmController __instance, ref Il2CppReferenceArray<LightsState> lightsStates )
+    {
+      if( !RiserReleaseAllPatch.Releasing || lightsStates == null )
+        return;
+
+      var states = lightsStates;
+      CotiPatchGuard.Run( "RiserReleaseFilterPatch", () => states = RiserLights.WithoutRiser( __instance.Item, states.ToArray() ) );
+      lightsStates = states;
+    }
+#else
     [PatchPrefix]
     private static void Prefix( Player.FirearmController __instance, ref LightsState[] lightsStates )
     {
@@ -138,6 +176,7 @@ namespace Coti.Client.Patches
       CotiPatchGuard.Run( "RiserReleaseFilterPatch", () => states = RiserLights.WithoutRiser( __instance.Item, states ) );
       lightsStates = states;
     }
+#endif
   }
 
   /// <summary>
@@ -150,7 +189,11 @@ namespace Coti.Client.Patches
     protected override MethodBase GetTargetMethod()
     {
       return AccessTools.DeclaredMethod( typeof( Player.FirearmController ), nameof( Player.FirearmController.Drop ),
+#if SPT50
+          new[] { typeof( float ), typeof( Il2CppSystem.Action ), typeof( bool ), typeof( Item ) } );
+#else
           new[] { typeof( float ), typeof( Action ), typeof( bool ), typeof( Item ) } );
+#endif
     }
 
     [PatchPrefix]
@@ -169,6 +212,7 @@ namespace Coti.Client.Patches
   /// </summary>
   public class RiserComboInitPatch : ModulePatch
   {
+#if !SPT50
     private static readonly AccessTools.FieldRef<TacticalComboVisualController, List<Transform>> Beams =
       AccessTools.FieldRefAccess<TacticalComboVisualController, List<Transform>>( "_ligthbeamsTransforms" );
     private static readonly AccessTools.FieldRef<TacticalComboVisualController, Transform> Disabled =
@@ -177,6 +221,7 @@ namespace Coti.Client.Patches
       AccessTools.FieldRefAccess<TacticalComboVisualController, Light[]>( "_lights" );
     private static readonly AccessTools.FieldRef<TacticalComboVisualController, LaserBeam[]> Lasers =
       AccessTools.FieldRefAccess<TacticalComboVisualController, LaserBeam[]>( "_laserBeams" );
+#endif
 
     protected override MethodBase GetTargetMethod()
     {
@@ -198,12 +243,28 @@ namespace Coti.Client.Patches
       bool Under( Transform t ) => t != null && scopes.Any( t.IsChildOf );
       bool UnderScope( Component c ) => c != null && Under( c.transform );
 
+#if SPT50
+      // The interop exposes these private fields as properties.
+      var beams = combo._ligthbeamsTransforms;
+      if( beams != null )
+        for( var i = beams.Count - 1; i >= 0; i-- )
+          if( Under( beams[i] ) )
+            beams.RemoveAt( i );
+      if( combo._lights != null )
+        combo._lights = combo._lights.Where( l => !UnderScope( l ) ).ToArray();
+      if( combo._laserBeams != null )
+        combo._laserBeams = combo._laserBeams.Where( l => !UnderScope( l ) ).ToArray();
+
+      if( Under( combo._disabledTransform ) )
+        combo._disabledTransform = OwnDisabledNode( combo.transform, Under );
+#else
       Beams( combo ).RemoveAll( Under );
       Lights( combo ) = Lights( combo )?.Where( l => !UnderScope( l ) ).ToArray();
       Lasers( combo ) = Lasers( combo )?.Where( l => !UnderScope( l ) ).ToArray();
 
       if( Under( Disabled( combo ) ) )
         Disabled( combo ) = OwnDisabledNode( combo.transform, Under );
+#endif
     }
 
     /// <summary>The device's sight slots: the riser has mod_scope, a scope ring mod_scope or mod_scope_000 and on.</summary>
@@ -214,9 +275,12 @@ namespace Coti.Client.Patches
       {
         if( !CotiIds.IsThermalMeshName( node.name ) || node.parent == null )
           continue;
-        foreach( Transform sibling in node.parent )
+        for( var i = 0; i < node.parent.childCount; i++ )
+        {
+          var sibling = node.parent.GetChild( i );
           if( sibling.name.StartsWith( "mod_scope" ) )
             slots.Add( sibling );
+        }
         break;
       }
 

@@ -1,9 +1,9 @@
-using SPTarkov.DI.Annotations;
+﻿using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
-#if SPT41
+#if !SPT40
 using SPTarkov.Server.Core.Models.Spt.Tables; // TradersTable is a Dictionary<MongoId, Trader>, so no alias is needed
 #endif
 
@@ -138,11 +138,20 @@ public class CotiTraderAssort : IOnLoad
     {
       new List<BarterScheme>
       {
-        new BarterScheme { Count = priceUsd, Template = ItemTpl.MONEY_DOLLARS }
+        new BarterScheme
+        {
+          Count = priceUsd,
+          Template = ItemTpl.MONEY_DOLLARS,
+#if SPT50
+          // 5.0's client needs it: without one the server confirms the trade and the client spins with no error.
+          Type = "ItemRequirement",
+#endif
+        }
       }
     };
     assort.LoyalLevelItems[id] = settings.LoyaltyLevel;
   }
+
 
   /// <summary>
   /// Rewrites the live assort from the current config. Peacekeeper's own screen shows the new

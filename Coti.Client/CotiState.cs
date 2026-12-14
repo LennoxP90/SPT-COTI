@@ -223,7 +223,8 @@ namespace Coti.Client
       Plugin.Log.LogInfo(
           $"[COTI] host {hostTemplateId} ({maskLabel}) " +
           $"layout={host.Layout?.Name ?? "none"} " +
-          $"mask=({host.MaskCenterX:F3},{host.MaskCenterY:F3}) r={host.MaskRadius:F3} f={host.MaskFeather:F3}" );
+          $"mask=({host.MaskCenterX:F3},{host.MaskCenterY:F3}) r={host.MaskRadius:F3} f={host.MaskFeather:F3}" +
+          ( host.Fusion ? " fusion goggle, every tube lit" : "" ) );
     }
 
     private static void LogMissingHostOnce( string hostTemplateId )

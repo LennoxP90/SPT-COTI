@@ -79,7 +79,6 @@ namespace Coti.Client
     // every frame; the camera only changes between raids.
     private static bool _loggedTint;
     private static Camera _nightVisionCamera;
-    private static BSG.CameraEffects.NightVision _nightVision;
 
     /// <summary>
     /// The tint last written to the material, published so the magnified path can match it.
@@ -217,9 +216,9 @@ namespace Coti.Client
 
       if( _cutting != _recordsPerFrame )
       {
-        Camera.onPreRender -= RecordCutBeforeRendering;
+        CotiUnityInterop.RemovePreRender( PreRenderCallback );
         if( _cutting )
-          Camera.onPreRender += RecordCutBeforeRendering;
+          CotiUnityInterop.AddPreRender( PreRenderCallback );
         _recordsPerFrame = _cutting;
       }
 
@@ -231,6 +230,9 @@ namespace Coti.Client
             $"(thermal {source.width}x{source.height}, no frame read-back)" );
       }
     }
+
+    /// <summary>One instance, so the unsubscribe removes what the subscribe added (CotiUnityInterop.RemovePreRender).</summary>
+    private static readonly Action<Camera> PreRenderCallback = RecordCutBeforeRendering;
 
     /// <summary>
     /// The cut and the composite, at the main camera's pre-render, when its matrices are final for the frame, so the mask
@@ -431,19 +433,23 @@ namespace Coti.Client
     /// </summary>
     private static void ApplyPhosphorTint()
     {
-      var nightVision = ResolveNightVision();
-      if( nightVision == null )
+      var read = ResolveNightVision();
+      if( read == null )
       {
         PhosphorFade = 1f;
         return;
       }
 
-      PhosphorFade = ComputeFade( nightVision );
+      var tube = read.Value;
+      PhosphorFade = ComputeFade( tube );
 
-      Color phosphor;
-      bool fromBridge = CotiTubeBridge.TryPhosphor( nightVision, out phosphor );
-      if( !fromBridge )
-        phosphor = nightVision.Color;
+      var phosphor = tube.Color;
+      var fromBridge = false;
+      if( tube.Mono != null && CotiTubeBridge.TryPhosphor( tube.Mono, out var bridged ) )
+      {
+        phosphor = bridged;
+        fromBridge = true;
+      }
 
       // Leave the shader's own defaults in place rather than tint the heat to nothing, which an
       // unwritten NightVision.Color would do under Borkel 3.0.
@@ -468,7 +474,7 @@ namespace Coti.Client
         Plugin.Log.LogInfo(
             $"[COTI] Heat tinted from the tube's phosphor: " +
             $"({hueR:F2}, {hueG:F2}, {hueB:F2}) " +
-            $"via {( fromBridge ? "the tube's own renderer" : "NightVision.Color" )}" );
+            $"via {( fromBridge ? "the tube's own renderer" : tube.Source + " colour" )}" );
       }
     }
 
@@ -478,7 +484,7 @@ namespace Coti.Client
     /// The main camera's NightVision, for the timing trace. Exposed rather than resolved a second
     /// time so the trace reports the same component the tint and fade were computed from.
     /// </summary>
-    internal static BSG.CameraEffects.NightVision Tube
+    internal static CotiTubeRead? Tube
     {
       get { return ResolveNightVision(); }
     }
@@ -488,13 +494,13 @@ namespace Coti.Client
     /// across the whole switch. A replacement renderer does not draw that flash, so following it
     /// there would blink the overlay out with nothing on screen to explain it.
     /// </summary>
-    private static float ComputeFade( BSG.CameraEffects.NightVision nightVision )
+    private static float ComputeFade( CotiTubeRead tube )
     {
       if( CotiTubeBridge.Present )
         return 1f;
 
-      var full = nightVision.Color;
-      var current = EftCompat.NightVisionCurrentColor( nightVision );
+      var full = tube.Color;
+      var current = tube.Current;
 
       return CotiPhosphorTint.Fade(
           current.r + current.g + current.b,
@@ -505,7 +511,7 @@ namespace Coti.Client
     /// The main camera's NightVision component, cached per camera. GetComponent every frame would
     /// be wasteful, and the camera only changes between raids.
     /// </summary>
-    private static BSG.CameraEffects.NightVision ResolveNightVision()
+    private static CotiTubeRead? ResolveNightVision()
     {
       var camera = CotiFrame.Main;
       if( camera == null )
@@ -514,11 +520,10 @@ namespace Coti.Client
       if( !ReferenceEquals( _nightVisionCamera, camera ) )
       {
         _nightVisionCamera = camera;
-        _nightVision = camera.GetComponent<BSG.CameraEffects.NightVision>();
         _loggedTint = false;
       }
 
-      return _nightVision;
+      return CotiTubeRead.Read( camera );
     }
 
     /// <summary>
@@ -565,7 +570,7 @@ namespace Coti.Client
     // exit. Add a Release there if the plugin ever unloads mid-session.
     internal static void Detach()
     {
-      Camera.onPreRender -= RecordCutBeforeRendering;
+      CotiUnityInterop.RemovePreRender( PreRenderCallback );
       _recordsPerFrame = false;
 
       // Unity's null: a destroyed camera has no buffer list left to remove from.

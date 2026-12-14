@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Coti.Shared;
-using Newtonsoft.Json;
 
 namespace Coti.Client
 {
@@ -13,12 +12,10 @@ namespace Coti.Client
     /// <summary>
     /// Keyed by host NVG template id.
     /// </summary>
-    [JsonProperty( "nvgHosts" )]
     public Dictionary<string, CotiNvgHostConfig> NvgHosts { get; set; } = new Dictionary<string, CotiNvgHostConfig>();
 
     public bool Enabled { get; set; } = true;
 
-    [JsonProperty( "verboseLogging" )]
     public bool VerboseLogging { get; set; }
 
     /// <summary>
@@ -58,17 +55,14 @@ namespace Coti.Client
     /// </summary>
     public string TunerModifier { get; set; } = "LeftControl+LeftAlt";
 
-    [JsonProperty( "thermalCamera" )]
     public CotiCameraConfig ThermalCamera { get; set; } = new CotiCameraConfig();
 
     /// <summary>
     /// Thermal image tuning shared by every host - see <see cref="CotiImageConfig"/>. Global rather
     /// than per-host because the values are the same for every device.
     /// </summary>
-    [JsonProperty( "image" )]
     public CotiImageConfig Image { get; set; } = new CotiImageConfig();
 
-    [JsonProperty( "powerSequence" )]
     public CotiPowerSequenceConfig PowerSequence { get; set; } = new CotiPowerSequenceConfig();
 
     /// <summary>
@@ -85,18 +79,15 @@ namespace Coti.Client
     /// Master switch for the second camera, with no F12 entry. Must default true or a fresh install
     /// renders no thermal picture.
     /// </summary>
-    [JsonProperty( "enabled" )]
     public bool Enabled { get; set; } = true;
 
     // Must stay one of CotiSensorResolutions.All's values - CotiF12Config seeds the
     // "Sensor Resolution (rows)" bind from Height.
-    [JsonProperty( "width" )]
     public int Width { get; set; } = 1536;
 
     /// <summary>
     /// Render target height. The ECOTI's real sensor height.
     /// </summary>
-    [JsonProperty( "height" )]
     public int Height { get; set; } = 1152;
 
     /// <summary>
@@ -104,7 +95,6 @@ namespace Coti.Client
     /// (CotiSensorPacer) and the last picture stands between, over a night-vision picture running at full framerate,
     /// which also saves the skipped scene passes. 0 renders every frame.
     /// </summary>
-    [JsonProperty( "hz" )]
     public int Hz { get; set; } = 60;
 
     /// <summary>
@@ -118,7 +108,6 @@ namespace Coti.Client
     /// <summary>
     /// Writes this many thermal-camera frames out as PNGs with per-channel statistics, then stops.
     /// </summary>
-    [JsonProperty( "dumpFrames" )]
     public int DumpFrames { get; set; }
 #endif
 
@@ -157,50 +146,41 @@ namespace Coti.Client
     /// <summary>
     /// A label for log lines. Does not select a mask - the mask is generated from the geometry below.
     /// </summary>
-    [JsonProperty( "maskName" )]
     public string MaskName { get; set; }
 
     /// <summary>
     /// Circle centre, normalised 0..1 across screen width.
     /// </summary>
-    [JsonProperty( "maskCenterX" )]
     public float MaskCenterX { get; set; }
 
     /// <summary>
     /// Circle centre, normalised 0..1 down screen height.
     /// </summary>
-    [JsonProperty( "maskCenterY" )]
     public float MaskCenterY { get; set; }
 
     /// <summary>
     /// Radius as a fraction of screen height, which keeps the circle round on any aspect ratio.
     /// </summary>
-    [JsonProperty( "maskRadius" )]
     public float MaskRadius { get; set; }
 
     /// <summary>
     /// Feather width, also a fraction of screen height.
     /// </summary>
-    [JsonProperty( "maskFeather" )]
     public float MaskFeather { get; set; }
 
     /// <summary>
     /// Transform on the host NVG to hang the COTI from. Empty means the host's root.
     /// CotiMountBonePatch logs the available names the first time it sees each host.
     /// </summary>
-    [JsonProperty( "mountAnchorBone" )]
     public string MountAnchorBone { get; set; }
 
     /// <summary>
     /// Offset from the anchor in metres - x right, y up, z forward. Positions the model's origin.
     /// </summary>
-    [JsonProperty( "mountPositionX" )]
     public float MountPositionX { get; set; }
 
-    [JsonProperty( "mountPositionY" )]
     public float MountPositionY { get; set; }
 
-    [JsonProperty( "mountPositionZ" )]
     public float MountPositionZ { get; set; }
 
     /// <summary>
@@ -209,38 +189,31 @@ namespace Coti.Client
     /// rotation is already a fixed-order triple and folding a roll into it would not roll about
     /// the bore.
     /// </summary>
-    [JsonProperty( "mountRollDegrees" )]
     public float MountRollDegrees { get; set; }
 
     /// <summary>
     /// Pitch in degrees, about the host's left-right axis. Pre-multiplied like roll.
     /// </summary>
-    [JsonProperty( "mountPitchDegrees" )]
     public float MountPitchDegrees { get; set; }
 
     /// <summary>
     /// Yaw in degrees, about the host's vertical axis. Pre-multiplied like roll. The GPNVG-18 needs
     /// it: its outer tubes are canted outward.
     /// </summary>
-    [JsonProperty( "mountYawDegrees" )]
     public float MountYawDegrees { get; set; }
 
     /// <summary>
     /// Euler angles in degrees, applied as the mount's local rotation.
     /// </summary>
-    [JsonProperty( "mountRotationX" )]
     public float MountRotationX { get; set; }
 
-    [JsonProperty( "mountRotationY" )]
     public float MountRotationY { get; set; }
 
-    [JsonProperty( "mountRotationZ" )]
     public float MountRotationZ { get; set; }
 
     /// <summary>
     /// Uniform scale. The model is built at true scale, so anything but 1 is a per-host fudge.
     /// </summary>
-    [JsonProperty( "mountScale" )]
     public float MountScale { get; set; } = 1f;
 
     /// <summary>
@@ -289,8 +262,14 @@ namespace Coti.Client
       return CotiDisplayLayout.Resolve( Tubes.TryGetValue( label, out var tube ) ? tube.Text : null, label );
     }
 
-    /// <summary>The COTI slots this device has, in auto-pick order.</summary>
-    public IReadOnlyList<string> SlotNames => CotiTubes.SlotNames( Layout );
+    /// <summary>A goggle with its thermal built in: no COTI slot, nothing mounted, heat in every tube.</summary>
+    public bool Fusion { get; set; }
+
+    /// <summary>Every tube of a fusion goggle, as CotiTubeSet bits; 0 on a normal host. No allocation.</summary>
+    public int FusionSlots => Fusion ? CotiTubeSet.All( Layout ) : 0;
+
+    /// <summary>The COTI slots this device has, in auto-pick order. A fusion goggle has none.</summary>
+    public IReadOnlyList<string> SlotNames => Fusion ? System.Array.Empty<string>() : CotiTubes.SlotNames( Layout );
 
     /// <summary>The tube behind a slot, or null on a v1 device and for a slot outside the layout.</summary>
     public CotiTube? TubeForSlot( string slotName )
@@ -336,6 +315,7 @@ namespace Coti.Client
         MountYawDegrees = mount.YawDegrees,
         MountScale = mount.Scale,
         Text = device.Text,
+        Fusion = device.Fusion,
       };
 
       // Not validated again here: the server's table went through CotiDeviceMerge, and the embedded

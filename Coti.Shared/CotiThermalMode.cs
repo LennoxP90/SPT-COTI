@@ -31,7 +31,7 @@ namespace Coti.Shared
 
     /// <summary>
     /// Full mode's fill as saved, applied once per install: a saved 55 is the 3.2.0 default rather than a choice and
-    /// becomes 45; any other value is a choice and stays.
+    /// becomes 45; any other value is a choice and stays (the design notes).
     /// </summary>
     public static float MovedFill( float saved )
     {

@@ -97,7 +97,7 @@ namespace Coti.Client
     private static void Refresh( HashSet<Material> meshMaterials )
     {
       Terrains.Clear();
-      Terrain.GetActiveTerrains( Terrains );
+      CotiUnityLists.ActiveTerrainsInto( Terrains );
 
       // Hiding walks every loaded material, so it runs only when a slice loads or unloads. EFT shows and hides slices as
       // the player crosses its terrain zones, which only changes what is drawn.
@@ -138,7 +138,7 @@ namespace Coti.Client
         if( heightmap == null )
           continue;
 
-        var holes = data.holesTexture;
+        var holes = EftCompat.TerrainHoles( data );
         var size = data.size;
         var sizeAndResolution = new Vector4( size.x, size.y, size.z, data.heightmapResolution );
         var nx = Mathf.Max( 1, Mathf.CeilToInt( size.x / PatchMetres ) );
@@ -207,7 +207,7 @@ namespace Coti.Client
 
       if( !_subscribed )
       {
-        Camera.onPreRender += OnPreRender;
+        CotiUnityInterop.AddPreRender( PreRenderCallback );
         _subscribed = true;
       }
     }
@@ -225,6 +225,9 @@ namespace Coti.Client
     }
 
     // Every camera's pre-render, after its pose, field of view and crop are final for the frame.
+    // One instance, so the il2cpp seam converts it once.
+    private static readonly System.Action<Camera> PreRenderCallback = OnPreRender;
+
     private static void OnPreRender( Camera camera )
     {
       var view = Find( camera );
@@ -300,7 +303,7 @@ namespace Coti.Client
 
       foreach( var material in Resources.FindObjectsOfTypeAll<Material>() )
         if( material != null && TerrainShaders.Contains( material.shader ) && !meshMaterials.Contains( material ) )
-          material.SetOverrideTag( "RenderType", CotiRenderTypeTag.DrawnByCoti );
+          EftCompat.SetRenderType( material, CotiRenderTypeTag.DrawnByCoti );
     }
 
     // A flat GridVertices x GridVertices grid over 0..1 in x and z, lifted in the shader; 16-bit indices.

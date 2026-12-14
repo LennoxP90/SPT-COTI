@@ -13,8 +13,8 @@ namespace Coti.Client
   /// <summary>
   /// Each lit lamp's shape for the thermal image, found once: where its glow is, and which of its renderers are glow or
   /// housing. The glow is found by drawing each glowing part laid flat in texture space with Coti/GlowBake, which
-  /// appends every lit point of its surface to a buffer read back without stalling (AsyncGPUReadback); the points, one
-  /// per 2 cm, are grouped into spots (CotiLampHeat.Spots), each a bulb the housing warms around. A lamp's light components decide nothing unless no glow
+  /// appends every lit point of its surface to a buffer read back without stalling (AsyncGPUReadback; on 5.0 GetData a few
+  /// frames later); the points, one per 2 cm, are grouped into spots (CotiLampHeat.Spots), each a bulb the housing warms around. A lamp's light components decide nothing unless no glow
   /// is found: they are placed to light the room, not at the bulbs. A lamp whose glowing parts the game's culling has
   /// switched off is shaped once they are drawn again.
   /// </summary>
@@ -79,6 +79,14 @@ namespace Coti.Client
     private static readonly Stack<Kit> FreeKits = new Stack<Kit>();
     private static readonly CommandBuffer Buffer = new CommandBuffer { name = "COTI glow bake" };
     private static int _inFlight;
+    // One bake's points as read back, read before the next is.
+    private static readonly Vector4[] Readback = new Vector4[MaxPoints];
+#if SPT50
+    // The game's il2cpp build strips AsyncGPUReadback, so a bake is read with GetData once the GPU has had a few frames
+    // to finish it, and the read does not wait.
+    private const int ReadAfterFrames = 3;
+    private static readonly Queue<(Bake Bake, Kit Kit, int Frame)> Drawn = new Queue<(Bake, Kit, int)>();
+#endif
 
     /// <summary>For a new raid: every lamp is shaped again. Bakes still in flight finish into nothing.</summary>
     internal static void Clear()
@@ -134,6 +142,14 @@ namespace Coti.Client
     /// <summary>Starts waiting bakes, a few at a time. Every frame.</summary>
     internal static void Update()
     {
+#if SPT50
+      while( Drawn.Count > 0 && Time.frameCount - Drawn.Peek().Frame >= ReadAfterFrames )
+      {
+        var drawn = Drawn.Dequeue();
+        drawn.Kit.Points.Download( Readback );
+        Read( true, drawn.Bake, drawn.Kit );
+      }
+#endif
       while( _inFlight < InFlight && Waiting.Count > 0 )
         Start( Waiting.Dequeue() );
     }
@@ -198,7 +214,7 @@ namespace Coti.Client
       kit.Material.SetTexture( EmissionMapId, bake.Map );
       kit.Material.SetTextureScale( EmissionMapId, bake.Scale );
       kit.Material.SetTextureOffset( EmissionMapId, bake.Offset );
-      kit.Points.SetData( NoPoints );
+      kit.Points.Upload( NoPoints, NoPoints.Length );
 
       Buffer.Clear();
       Buffer.SetRenderTarget( kit.Target );
@@ -210,7 +226,16 @@ namespace Coti.Client
       Graphics.ExecuteCommandBuffer( Buffer );
 
       _inFlight++;
-      AsyncGPUReadback.Request( kit.Points, request => Read( request, bake, kit ) );
+#if SPT50
+      Drawn.Enqueue( ( bake, kit, Time.frameCount ) );
+#else
+      AsyncGPUReadback.Request( kit.Points, request =>
+      {
+        if( !request.hasError )
+          request.GetData<Vector4>().CopyTo( Readback );
+        Read( !request.hasError, bake, kit );
+      } );
+#endif
     }
 
     private static Kit NewKit()
@@ -225,18 +250,17 @@ namespace Coti.Client
       };
     }
 
-    private static void Read( AsyncGPUReadbackRequest request, Bake bake, Kit kit )
+    private static void Read( bool ok, Bake bake, Kit kit )
     {
       _inFlight--;
       FreeKits.Push( kit );
-      if( !request.hasError && IsCurrent( bake ) )
+      if( ok && IsCurrent( bake ) )
       {
         var shape = bake.Shape;
-        var points = request.GetData<Vector4>();
         // Appended from the start, so the first empty entry ends them.
-        for( var i = 0; i < points.Length && points[i].w > 0.5f; i++ )
+        for( var i = 0; i < Readback.Length && Readback[i].w > 0.5f; i++ )
         {
-          var t = points[i];
+          var t = Readback[i];
           if( !shape.Seen.Add( PointKey( t ) ) )
             continue;
           shape.Points.Add( t.x );
@@ -298,7 +322,7 @@ namespace Coti.Client
       AddLights( lamp.Lights, bounds, shape );
     }
 
-    private static void AddLights<T>( T[] sources, Bounds bounds, Shape shape ) where T : Component
+    private static void AddLights<T>( IEnumerable<T> sources, Bounds bounds, Shape shape ) where T : Component
     {
       if( sources == null )
         return;

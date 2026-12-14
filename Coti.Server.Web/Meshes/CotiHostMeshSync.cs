@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.Json;
 using Coti.Server;
 using SPTarkov.Common.Models.Logging;
@@ -12,9 +12,10 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 namespace Coti.Server.Web.Meshes;
 
 /// <summary>
-/// Keeps wwwroot/meshes-auto in step with the hosts that actually resolve. Mod-added hosts get
-/// their mesh converted from the mod's own bundle; removing the mod removes the mesh. The
-/// shipped meshes folder covers vanilla and is never touched here.
+/// Keeps wwwroot/meshes-auto in step with the hosts that actually resolve. A host's mesh is
+/// converted from whichever bundle holds it - a mod's, or the game client's for a vanilla host
+/// the mod ships no mesh for. Removing the mod removes the mesh. The shipped meshes folder is
+/// never touched here.
 /// </summary>
 [Injectable(InjectionType.Singleton, TypePriority = CotiLoadOrder.PostLoad + 70)]
 public sealed class CotiHostMeshSync(
@@ -63,7 +64,7 @@ public sealed class CotiHostMeshSync(
         var shipped = ReadIndex(shippedFolder);
         var index = new Dictionary<string, CotiHostMeshes.MeshEntry>();
         var kept = new Dictionary<string, Source>();
-        int converted = 0, unchanged = 0, failed = 0;
+        int converted = 0, unchanged = 0, failed = 0, noBundle = 0;
 
         foreach (var (hostId, anchorBone) in HostsNeedingMesh(shipped))
         {
@@ -71,6 +72,14 @@ public sealed class CotiHostMeshSync(
             var bundle = prefab is null ? null : BundleAt(prefab);
             if (bundle is null)
             {
+                // Counted and named. This used to be a bare continue, so a host nothing could be
+                // found for left every counter at zero and the model page then promised a log
+                // line that was never written.
+                logger.Warning(
+                    $"[COTI] mesh: no bundle found for '{hostId}' - it is not in any mod's bundles "
+                    + "folder and not in the game client beside this server, so no preview can be "
+                    + "generated. A host the mod ships no mesh for needs one of those two.");
+                noBundle++;
                 continue;
             }
 
@@ -128,7 +137,8 @@ public sealed class CotiHostMeshSync(
         CotiHostMeshes.Reload();
 
         logger.Info(
-            $"[COTI] meshes: {converted} converted, {unchanged} unchanged, {removed} removed, {failed} failed");
+            $"[COTI] meshes: {converted} converted, {unchanged} unchanged, {removed} removed, "
+            + $"{failed} failed, {noBundle} without a bundle");
     }
 
     /// <summary>Resolved hosts that have no shipped mesh, with the flip bone their device names.</summary>
@@ -136,7 +146,8 @@ public sealed class CotiHostMeshSync(
         Dictionary<string, CotiHostMeshes.MeshEntry> shipped)
     {
         var seen = new HashSet<string>();
-        foreach (var device in deviceStore.Current.ResolvedDevices)
+        // A fusion goggle is never posed, so the mount editor needs no mesh of it.
+        foreach (var device in deviceStore.Current.ResolvedDevices.Where(d => !d.Fusion))
         {
             foreach (var host in device.Hosts)
             {
@@ -162,10 +173,46 @@ public sealed class CotiHostMeshSync(
         return string.IsNullOrWhiteSpace(prefab) ? null : prefab;
     }
 
-    /// <summary>A bundle key's file, wherever the mod keeps it. Null for a game bundle, which the server lacks.</summary>
+    /// <summary>A bundle key's file: a mod's, else the game client's beside this server. Null when neither has it.</summary>
     private string? BundleAt(string prefab)
     {
-        return FromManifest(prefab) ?? FromModFolders(prefab);
+        return FromManifest(prefab) ?? FromModFolders(prefab) ?? FromGameClient(prefab);
+    }
+
+    /// <summary>
+    /// The game's own bundles, for a VANILLA host the mod ships no mesh for.
+    ///
+    /// Both sources above only ever look inside mods, on the assumption that a host without a
+    /// shipped mesh must have been added by one. Retail broke that by shipping an NVG newer than
+    /// this mod's mesh set, which is vanilla and therefore in no mod folder at all.
+    ///
+    /// Found by position rather than configured: the client sits beside the server folder on a
+    /// combined install and is simply absent on a split one, where this returns null and the
+    /// caller logs it. Prefab paths are already relative to the Windows bundle root, so they map
+    /// across with no rewriting.
+    /// </summary>
+    private string? FromGameClient(string prefab)
+    {
+        var relative = prefab.Replace('/', Path.DirectorySeparatorChar);
+        var cwd = Directory.GetCurrentDirectory();
+
+        foreach (var root in new[] { cwd, Directory.GetParent(cwd)?.FullName })
+        {
+            if (root is null)
+            {
+                continue;
+            }
+
+            var candidate = Path.Combine(
+                root, "EscapeFromTarkov_Data", "StreamingAssets", "Windows", relative);
+
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

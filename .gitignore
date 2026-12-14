@@ -2,7 +2,6 @@ bin/
 obj/
 *.user
 .vs/
-.superpowers/
 
 # Purchased third-party model source. Licence forbids redistributing raw files; only the
 # compiled AssetBundle may ship. Keep these local.

@@ -72,7 +72,7 @@ namespace Coti.Client
         var size = Across( lens );
         foreach( var other in modes )
         {
-          var glass = other.CollimatorMeshRenderer;
+          var glass = EftCompat.CollimatorLens( other );
           var across = Across( glass );
           if( glass != null && across > size * 4f )
           {
@@ -320,7 +320,7 @@ namespace Coti.Client
 
       main.AddCommandBuffer( InjectionPoint, _commandBuffer );
       _attachedTo = main;
-      Camera.onPreRender += RecordBeforeRendering;
+      CotiUnityInterop.AddPreRender( PreRenderCallback );
 
       if( !_loggedAttached )
       {
@@ -328,6 +328,9 @@ namespace Coti.Client
         Plugin.Log.LogInfo( $"[COTI] Red dot overlay attached to {main.name} at {InjectionPoint}" );
       }
     }
+
+    /// <summary>One instance, so the unsubscribe removes what the subscribe added (CotiUnityInterop.RemovePreRender).</summary>
+    private static readonly Action<Camera> PreRenderCallback = RecordBeforeRendering;
 
     private static void RecordBeforeRendering( Camera rendering )
     {
@@ -408,7 +411,7 @@ namespace Coti.Client
         var window = WindowOf( lens );
         var hidden = CotiLensMeshes.Hidden( lens );
         var local = hidden != null ? hidden.bounds
-            : window == lens ? lens.localBounds : lens.GetComponent<MeshFilter>().sharedMesh.bounds;
+            : window == lens ? EftCompat.LocalBounds( lens ) : lens.GetComponent<MeshFilter>().sharedMesh.bounds;
         var toWorld = hidden != null || window == lens ? lens.localToWorldMatrix : WindowMatrix( lens, window );
         for( var corner = 0; corner < 8; corner++ )
         {
@@ -486,7 +489,7 @@ namespace Coti.Client
           continue;
         }
 
-        var lens = sight.CollimatorMeshRenderer;
+        var lens = EftCompat.CollimatorLens( sight );
         if( lens != null && lens.enabled && lens.gameObject.activeInHierarchy
             && ( lens.transform.position - eye ).sqrMagnitude <= rangeSquared
             && ThermalRiserState.IsOnRiser( sight.transform ) )
@@ -496,7 +499,7 @@ namespace Coti.Client
 
     internal static void Detach()
     {
-      Camera.onPreRender -= RecordBeforeRendering;
+      CotiUnityInterop.RemovePreRender( PreRenderCallback );
 
       if( _attachedTo != null )
       {

@@ -79,6 +79,17 @@
     </MudPaper>
 
     <MudPaper Class="pa-6 mb-4" Elevation="2">
+      @Header("Thermal scope rings", "Item data, read when the server starts: restart the server, then relaunch the game client.")
+      <MudSwitch T="bool" Color="Color.Primary" Label="Drop the extra footprint row"
+                 Value="@file.Riser.Rings.DropExtraSize" ValueChanged="@(v => Set(() => file.Riser.Rings.DropExtraSize = v))" />
+      <MudText Typo="Typo.body2" Class="mud-text-secondary">
+        TSR-1 (30 mm) and TSR-2 (34 mm) are built from a ring mount that makes whatever it is fitted to one row taller in the
+        grid; TSR-3 (35 mm) has no such row. On, the two lose that row. Off keeps it, as before. It changes the stash footprint
+        only, never the sight line or the scope.
+      </MudText>
+    </MudPaper>
+
+    <MudPaper Class="pa-6 mb-4" Elevation="2">
       @Header("Loot", "Applies at the next raid. No restart, no relaunch.")
       <MudSwitch T="bool" Color="Color.Primary" Label="Spawns in loot"
                  Value="@file.Loot.Enabled" ValueChanged="@(v => Set(() => file.Loot.Enabled = v))" />

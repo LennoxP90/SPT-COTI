@@ -1,9 +1,6 @@
-#if SPT41
+﻿#if !SPT40
 using System;
-using System.Net;
-using System.Net.Security;
 using System.Net.WebSockets;
-using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -41,7 +38,7 @@ namespace Coti.Client
         return;
       }
 
-      TrustSptCertificate( url );
+      CotiSocketTrust.InstallProcessWide( url );
 
       var loggedFailure = false;
 
@@ -51,6 +48,8 @@ namespace Coti.Client
         {
           using( var socket = new ClientWebSocket() )
           {
+            CotiSocketTrust.ApplyToSocket( socket, url );
+
             await socket.ConnectAsync( url, CancellationToken.None );
             loggedFailure = false;
             Plugin.Log?.LogInfo( "[COTI] listening for host table updates" );
@@ -91,47 +90,19 @@ namespace Coti.Client
     }
 
     /// <summary>
-    /// Trusts SPT's self-signed certificate through the process-wide callback, which is net472's
-    /// only lever for a ClientWebSocket. Scoped to the SPT backend's host and port, and chained to
-    /// whatever was already installed.
-    /// </summary>
-    private static void TrustSptCertificate( Uri url )
-    {
-      var previous = ServicePointManager.ServerCertificateValidationCallback;
-
-      ServicePointManager.ServerCertificateValidationCallback =
-          ( sender, certificate, chain, errors ) =>
-          {
-            var request = sender as WebRequest;
-            var host = request?.RequestUri?.Host ?? ( sender as string );
-            var port = request?.RequestUri?.Port ?? -1;
-
-            if( string.Equals( host, url.Host, StringComparison.OrdinalIgnoreCase )
-                && ( port == -1 || port == url.Port ) )
-            {
-              return true;
-            }
-
-            return previous == null
-                ? errors == SslPolicyErrors.None
-                : previous( sender, certificate, chain, errors );
-          };
-    }
-
-    /// <summary>
     /// wss when the backend is https. The session id names the connection in the server's log;
     /// the server does not authenticate on it.
     /// </summary>
     private static Uri SocketUrl()
     {
-      var host = SPT.Common.Http.RequestHandler.Host;
+      var host = CotiRequestHandler.Host;
       if( string.IsNullOrEmpty( host ) )
         return null;
 
       var scheme = host.StartsWith( "https", StringComparison.OrdinalIgnoreCase ) ? "wss" : "ws";
       var authority = host.Substring( host.IndexOf( "://", StringComparison.Ordinal ) + 3 );
 
-      return new Uri( $"{scheme}://{authority}/coti/ws/{SPT.Common.Http.RequestHandler.SessionId}" );
+      return new Uri( $"{scheme}://{authority}/coti/ws/{CotiRequestHandler.SessionId}" );
     }
   }
 }

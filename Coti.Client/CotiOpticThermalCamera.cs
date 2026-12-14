@@ -1,4 +1,4 @@
-using Coti.Shared;
+﻿using Coti.Shared;
 using System;
 using System.IO;
 using Coti.Client.Dev;
@@ -21,6 +21,14 @@ namespace Coti.Client
   internal static class CotiOpticThermalCamera
   {
     private static GameObject _go;
+
+    /// <summary>
+    /// One instance, reused for both the subscribe and the unsubscribe. A method group converts to
+    /// a NEW delegate at each call site under net472, so passing the method group directly would
+    /// hand the unsubscribe a different instance from the one the subscribe used, and remove
+    /// nothing. The il2cpp side pairs its native delegate against this instance too.
+    /// </summary>
+    private static readonly Action<Camera> PreCullCallback = MatchOpticBeforeCulling;
     private static Camera _cam;
     private static readonly CotiSensorPacer Pacer = new CotiSensorPacer();
 
@@ -248,8 +256,8 @@ namespace Coti.Client
       _cam.enabled = true;
       _tv.On = true;
 
-      Camera.onPreCull -= MatchOpticBeforeCulling;
-      Camera.onPreCull += MatchOpticBeforeCulling;
+      CotiUnityInterop.RemovePreCull( PreCullCallback );
+      CotiUnityInterop.AddPreCull( PreCullCallback );
 
       if( !_loggedCreated && Plugin.Config != null && Plugin.Config.VerboseLogging )
       {
@@ -648,7 +656,7 @@ namespace Coti.Client
 
     internal static void Teardown()
     {
-      Camera.onPreCull -= MatchOpticBeforeCulling;
+      CotiUnityInterop.RemovePreCull( PreCullCallback );
 
       if( _go != null )
         UnityEngine.Object.Destroy( _go );

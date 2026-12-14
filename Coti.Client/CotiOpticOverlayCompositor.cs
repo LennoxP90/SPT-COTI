@@ -58,6 +58,9 @@ namespace Coti.Client
     private static readonly int MarkTexId = Shader.PropertyToID( "_MarkTex" );
     private static readonly int ScratchId = Shader.PropertyToID( "_CotiLensScratch" );
 
+    /// <summary>Cached for the same reason as CotiOpticThermalCamera.PreCullCallback.</summary>
+    private static readonly Action<Camera> PreCullCallback = RecordBeforeCulling;
+
     private static CommandBuffer _commandBuffer;
     private static Camera _attachedTo;
 
@@ -174,7 +177,9 @@ namespace Coti.Client
 
       main.AddCommandBuffer( InjectionPoint, _commandBuffer );
       _attachedTo = main;
-      Camera.onPreCull += RecordBeforeCulling;
+
+      CotiUnityInterop.RemovePreCull( PreCullCallback );
+      CotiUnityInterop.AddPreCull( PreCullCallback );
 
       if( !_loggedAttached )
       {
@@ -585,7 +590,7 @@ namespace Coti.Client
       if( ReferenceEquals( _attachedTo, null ) )
         return;
 
-      Camera.onPreCull -= RecordBeforeCulling;
+      CotiUnityInterop.RemovePreCull( PreCullCallback );
       DetachOpticDepth();
       if( _attachedTo != null )
       {

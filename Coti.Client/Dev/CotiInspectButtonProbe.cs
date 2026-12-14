@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 #if COTI_DEV
 using System;
@@ -24,10 +24,10 @@ namespace Coti.Client.Dev
 #if COTI_DEV
       Report( "ItemSpecificationPanelType", () => EftCompat.ItemSpecificationPanelType.FullName );
       Report( "ItemSpecificationPanelShowMethod", () => Describe( EftCompat.ItemSpecificationPanelShowMethod() ) );
-      Report( "InteractionButtonsContainerField", () => Describe( EftCompat.InteractionButtonsContainerField() ) );
-      Report( "InspectedItemField", () => Describe( EftCompat.InspectedItemField() ) );
-      Report( "ButtonTemplateField", () => Describe( EftCompat.ButtonTemplateField() ) );
-      Report( "ButtonsContainerField", () => Describe( EftCompat.ButtonsContainerField() ) );
+      Report( "InteractionButtonsContainerAccess", () => EftCompat.InteractionButtonsContainerAccess().Description );
+      Report( "InspectedItemAccess", () => EftCompat.InspectedItemAccess().Description );
+      Report( "ButtonTemplateAccess", () => EftCompat.ButtonTemplateAccess().Description );
+      Report( "ButtonsContainerAccess", () => EftCompat.ButtonsContainerAccess().Description );
       Report( "CreateContextButtonMethod", () => Describe( EftCompat.CreateContextButtonMethod() ) );
       Report( "BindButtonMethod", () => Describe( EftCompat.BindButtonMethod() ) );
 #endif

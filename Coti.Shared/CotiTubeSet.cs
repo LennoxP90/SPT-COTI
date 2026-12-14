@@ -24,6 +24,22 @@ namespace Coti.Shared
     }
 
     /// <summary>
+    /// Every slot of the layout, mod_coti alone without one: the tubes a fusion goggle lights. No allocation, so per
+    /// frame is fine.
+    /// </summary>
+    public static int All( CotiLayout? layout )
+    {
+      if( layout == null )
+        return Bit( CotiIds.ModSlotName );
+
+      var slots = 0;
+      for( var i = 0; i < layout.Tubes.Count; i++ )
+        slots |= Bit( CotiTubes.SlotName( layout.Tubes[i].Label, layout ) );
+
+      return slots;
+    }
+
+    /// <summary>
     /// A set for a log line: the layout's tubes left to right by number ("1,2", "center" on a mono), mod_coti on a
     /// device file without a layout, "none" when empty.
     /// </summary>

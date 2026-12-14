@@ -233,10 +233,10 @@ namespace Coti.Client
       _cam.enabled = true;
       _tv.On = true;
 
-      Camera.onPreCull -= MatchEyeBeforeCulling;
-      Camera.onPreCull += MatchEyeBeforeCulling;
-      Camera.onPreRender -= MeasureViewChange;
-      Camera.onPreRender += MeasureViewChange;
+      CotiUnityInterop.RemovePreCull( PreCullCallback );
+      CotiUnityInterop.AddPreCull( PreCullCallback );
+      CotiUnityInterop.RemovePreRender( MeasureCallback );
+      CotiUnityInterop.AddPreRender( MeasureCallback );
 
       // No SetActive(true) here: until Configure binds targetTexture, a live camera renders to the backbuffer as a
       // full-screen thermal frame. ActivateIfReady activates it once a target is bound.
@@ -408,6 +408,10 @@ namespace Coti.Client
       CotiCropBox box;
       return CotiSensorCrop.Union( FilledBoxes, out box ) ? box : CotiCropBox.Whole;
     }
+
+    /// <summary>One instance, so the unsubscribe removes what the subscribe added (CotiUnityInterop.RemovePreCull).</summary>
+    private static readonly Action<Camera> PreCullCallback = MatchEyeBeforeCulling;
+    private static readonly Action<Camera> MeasureCallback = MeasureViewChange;
 
     /// <summary>
     /// The main camera's field of view and aspect again, just before this camera culls. EFT eases the aiming field of view
@@ -725,8 +729,8 @@ namespace Coti.Client
     /// </summary>
     internal static void Teardown()
     {
-      Camera.onPreCull -= MatchEyeBeforeCulling;
-      Camera.onPreRender -= MeasureViewChange;
+      CotiUnityInterop.RemovePreCull( PreCullCallback );
+      CotiUnityInterop.RemovePreRender( MeasureCallback );
 
       if( _go != null )
       {

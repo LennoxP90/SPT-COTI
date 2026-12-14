@@ -35,7 +35,7 @@ namespace Coti.Client
       {
         _eye = eye;
         _eyeDistances = eye.layerCullDistances;
-        thermal.layerCullSpherical = eye.layerCullSpherical;
+        EftCompat.CopyCullSpherical( thermal, eye );
         _frame = frame;
         _farClip = farClip;
       }

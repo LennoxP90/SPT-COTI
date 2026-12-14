@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using BepInEx.Configuration;
 using Coti.Shared;
 using UnityEngine;
@@ -20,6 +20,9 @@ namespace Coti.Client
   {
     // Unique among the windows this plugin draws; CotiTunerPanel owns 0x434f5449.
     private const int WindowId = 0x434f5450;
+
+    /// <summary>Cached for the same reason as CotiOpticThermalCamera.PreCullCallback.</summary>
+    private static readonly Action<int> DrawContentsCallback = DrawContents;
 
     // Sized to hold everything: the pad's three rows, the size and edge pairs, four value rows,
     // the key legend and the button row. IMGUI clips silently, so anything smaller loses the
@@ -319,7 +322,7 @@ namespace Coti.Client
       _rect.width = MinWidth;
       _rect.height = _working == null ? UnboundHeight : MinHeight;
 
-      _rect = GUI.Window( WindowId, _rect, DrawContents, "COTI Mask" );
+      _rect = CotiUnityInterop.Window( WindowId, _rect, DrawContentsCallback, "COTI Mask" );
 
       if( _rect.x != _windowX.Value ) _windowX.Value = _rect.x;
       if( _rect.y != _windowY.Value ) _windowY.Value = _rect.y;

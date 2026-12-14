@@ -1,10 +1,13 @@
 # COTI addon: WTT - CAG
 
-Adds COTI mounting support for the night vision goggles from **WTT - CAG**.
+Adds COTI support for the night vision goggles from **WTT - CAG**.
 
-| File | Goggle |
-|---|---|
-| `com.wtt.cag_dtnvs.json` | ACTinBlack DTNVS (White Phos. and Green Phos.) |
+| File | Goggle | What COTI does |
+|---|---|---|
+| `com.wtt.cag_dtnvs.json` | ACTinBlack DTNVS (White Phos. and Green Phos.) | A COTI clips on to each tube |
+| `com.wtt.cag_psq42.json` | L3Harris PSQ-42 | Thermal built in, both tubes |
+| `com.wtt.cag_fpano.json` | L3Harris F-PANO | Thermal built in, all four tubes |
+| `com.wtt.cag_skeetir.json` | PVS-14 SkeetIR | Thermal built in, its one tube |
 
 ## Installing
 
@@ -37,6 +40,18 @@ ECOTI R is the slot COTI has always used, so a COTI already fitted stays where i
 BorkelRNVG's tube masks and assume Borkel's default mask size.
 
 An older COTI reads the same files as one COTI in its usual slot, on the tube COTI has always used.
+
+## Goggles with the thermal built in
+
+The PSQ-42, the F-PANO and the PVS-14 SkeetIR have a thermal channel as part of the goggle, so they take no COTI:
+they have no COTI slot, and you do not need to own or fit one. Put the goggles on, switch them on, and COTI's heat
+shows in every tube. COTI's goggle power key (Ctrl+N unless you changed it) switches the heat off and on, and the
+mode key changes the picture, the same as with a clip-on.
+
+These three need a COTI newer than 3.5.2. An older COTI does not know them and treats them as ordinary goggles.
+
+If you fitted a COTI to one of these goggles before installing this version of the addon, take it off first. The
+slot is gone after the server restarts, and the game drops whatever was left in it.
 
 ## If you do not have WTT - CAG
 

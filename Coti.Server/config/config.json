@@ -16,6 +16,9 @@
       "weightFraction": 0.3,
       "onBots": true,
       "botChance": 0.05
+    },
+    "rings": {
+      "dropExtraSize": false
     }
   },
   "loot": {

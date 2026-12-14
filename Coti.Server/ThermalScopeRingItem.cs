@@ -15,7 +15,8 @@ namespace Coti.Server;
 /// <summary>
 /// The thermal scope rings: a one-piece scope mount with the thermal unit built in, one model per ring size: TSR-1
 /// holds 30 mm scopes, TSR-2 34 mm and TSR-3 35 mm. Each is a clone of a vanilla ring mount, keeping its slots and
-/// scope filters, and fits wherever that mount fits. No real product name reaches the player.
+/// scope filters, and fits wherever that mount fits. No real product name reaches the player. See
+/// the design notes.
 /// </summary>
 public static class ThermalScopeRing
 {
@@ -47,12 +48,16 @@ public static class ThermalScopeRing
 
 /// <summary>Registers every scope ring. Custom items must exist by Preload (4.1.3).</summary>
 [Injectable( TypePriority = CotiLoadOrder.Preload + 2 )]
-public class ThermalScopeRingItemFactory( ISptLogger<ThermalScopeRingItemFactory> logger, CustomItemService customItemService ) : IOnLoad
+public class ThermalScopeRingItemFactory( ISptLogger<ThermalScopeRingItemFactory> logger, CustomItemService customItemService,
+    CotiTemplateTable templateTable, CotiServerConfig config ) : IOnLoad
 {
   public Task OnLoadAsync( CancellationToken cancellationToken )
   {
+    var drop = config.Riser.Rings.DropExtraSize;
     foreach( var v in ThermalScopeRing.Variants )
     {
+      // The donor's own modifiers, so a side it has none on is left as it is.
+      var donor = templateTable.Items.TryGetValue( new MongoId( v.DonorTplId ), out var template ) ? template.Properties : null;
       var details = new NewItemFromCloneDetails
       {
         ItemTplToClone = new MongoId( v.DonorTplId ),
@@ -73,6 +78,19 @@ public class ThermalScopeRingItemFactory( ISptLogger<ThermalScopeRingItemFactory
           Description = v.Description,
           ModesCount = new ListOrT<int>( null, 1 ),
           Prefab = new Prefab { Path = v.BundleKey, Rcid = "" },
+#if SPT50
+          // 5.0 made these int, so a property left out of the override is written as 0 over the donor.
+          // Always state the value: the drop when asked, otherwise the donor's own.
+          ExtraSizeUp = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeUp ) ?? donor?.ExtraSizeUp ?? 0,
+          ExtraSizeDown = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeDown ) ?? donor?.ExtraSizeDown ?? 0,
+          ExtraSizeLeft = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeLeft ) ?? donor?.ExtraSizeLeft ?? 0,
+          ExtraSizeRight = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeRight ) ?? donor?.ExtraSizeRight ?? 0,
+#else
+          ExtraSizeUp = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeUp ),
+          ExtraSizeDown = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeDown ),
+          ExtraSizeLeft = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeLeft ),
+          ExtraSizeRight = Coti.Shared.CotiRingFootprint.Override( drop, donor?.ExtraSizeRight ),
+#endif
         },
         Locales = new Dictionary<string, LocaleDetails>
         {
@@ -84,7 +102,8 @@ public class ThermalScopeRingItemFactory( ISptLogger<ThermalScopeRingItemFactory
       if( result.Success != true )
         logger.Error( $"[COTI] Scope ring {v.TplId} not created: {string.Join( "; ", result.Errors ?? [] )}" );
       else
-        logger.Success( $"[COTI] Scope ring created, id {v.TplId} ({v.Name})" );
+        logger.Success( $"[COTI] Scope ring created, id {v.TplId} ({v.Name})" +
+                        ( drop && donor?.ExtraSizeUp > 0 ? ", extra footprint row dropped" : "" ) );
     }
     return Task.CompletedTask;
   }

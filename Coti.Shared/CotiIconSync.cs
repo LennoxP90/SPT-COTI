@@ -6,7 +6,8 @@ namespace Coti.Shared
 {
   /// <summary>
   /// The rules both halves of the icon sync share: the client uploads the game's own cached PNG of an item the ECOTI
-  /// pages list, only when the server has none or a different one.
+  /// pages list, only when the server has none or a different one. See
+  /// the design notes.
   /// </summary>
   public static class CotiIconSync
   {

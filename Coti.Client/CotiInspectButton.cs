@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Comfort.Common;
@@ -6,7 +6,6 @@ using Coti.Client.Patches;
 using Coti.Shared;
 using EFT.InventoryLogic;
 using EFT.UI;
-using SPT.Reflection.Patching;
 using UnityEngine;
 
 namespace Coti.Client
@@ -41,8 +40,14 @@ namespace Coti.Client
         return EftCompat.ItemSpecificationPanelShowMethod();
       }
 
+      /// <summary>
+      /// Declared by its real type, which ItemSpecificationPanel has on every line - only its
+      /// MEMBERS are renamed, which is what the accessors above handle. On 5.0 this is load
+      /// bearing rather than tidy: Harmony marshals an il2cpp argument by its declared type, and
+      /// `object` leaves Il2CppInterop with nothing to wrap.
+      /// </summary>
       [PatchPostfix]
-      private static void Postfix( object __instance )
+      private static void Postfix( ItemSpecificationPanel __instance )
       {
         CotiPatchGuard.Run( "CotiInspectButton", () => AddButton( __instance ) );
       }
@@ -55,17 +60,17 @@ namespace Coti.Client
 
       // The host check comes first and gates creation itself, not just interactability: a
       // non-host item gets no button at all.
-      var item = EftCompat.InspectedItemField().GetValue( panel ) as Item;
+      var item = EftCompat.InspectedItemAccess().Get( panel ) as Item;
       var gate = ResolveGate( item );
       if( gate == CotiInspectGate.NoButton )
         return;
 
-      var container = EftCompat.InteractionButtonsContainerField().GetValue( panel );
+      var container = EftCompat.InteractionButtonsContainerAccess().Get( panel );
       if( container == null )
         return;
 
-      var template = EftCompat.ButtonTemplateField().GetValue( container );
-      var buttonsContainer = EftCompat.ButtonsContainerField().GetValue( container ) as RectTransform;
+      var template = EftCompat.ButtonTemplateAccess().Get( container );
+      var buttonsContainer = EftCompat.ButtonsContainerAccess().Get( container ) as RectTransform;
       if( template == null || buttonsContainer == null )
         return;
 
@@ -77,7 +82,7 @@ namespace Coti.Client
       var button = EftCompat.CreateContextButtonMethod().Invoke( container, new object[]
       {
           ButtonKey, ButtonCaption, template, buttonsContainer,
-          /* sprite */ null, onClicked, /* onMouseHover */ null,
+          /* sprite */ null, EftCompat.ToGameAction( onClicked ), /* onMouseHover */ null,
           /* subMenu */ false, /* autoClose */ false,
       } ) as SimpleContextMenuButton;
 

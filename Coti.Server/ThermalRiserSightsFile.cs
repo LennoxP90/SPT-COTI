@@ -11,7 +11,8 @@ namespace Coti.Server;
 
 /// <summary>
 /// The sights the riser rule accepts that must not go on the riser, each with the reason. Read once at
-/// PostLoad + 25 by ThermalRiserCompatibility, written by the ECOTI Riser sights page.
+/// PostLoad + 25 by ThermalRiserCompatibility, written by the ECOTI Riser sights page. See
+/// the design notes.
 /// </summary>
 public class ThermalRiserSightsFile
 {

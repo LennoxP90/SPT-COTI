@@ -1,6 +1,6 @@
-using Coti.Shared;
+﻿using Coti.Shared;
 using SPTarkov.Server.Core.Models.Spt.Mod;
-#if SPT41
+#if !SPT40
 using SPTarkov.Server.Web;
 #endif
 
@@ -36,7 +36,7 @@ public record ModMetadata : AbstractModMetadata
 }
 #else
 // IModBlazorMetadata puts the ECOTI card in MOD PAGES on the landing page and lets SPTWeb route
-// the page in Coti.Server.Web. 4.1 only.
+// the page in Coti.Server.Web. 4.1 and 5.0; 4.0's server has no Blazor landing page.
 public record ModMetadata : IModMetadata, IModBlazorMetadata
 {
   public string ModGuid { get; init; } = ModMetadataFields.ModGuid;
@@ -44,7 +44,15 @@ public record ModMetadata : IModMetadata, IModBlazorMetadata
   public string Author { get; init; } = ModMetadataFields.Author;
   public List<string>? Contributors { get; init; }
   public SemanticVersioning.Version Version { get; init; } = new( CotiVersion.Current );
+#if SPT50
+  // The floor is 5.0.0 because nothing older exists. ModValidator.ValidateCoreAssemblyReference
+  // compares the COMPILE-TIME Core reference against the running server and throws out of the mod
+  // loader when the mod's is higher, so this range and the csproj's SptPackageVersion are one
+  // decision written in two files.
+  public SemanticVersioning.Range SptVersion { get; init; } = new( ">=5.0.0 <5.1.0" );
+#else
   public SemanticVersioning.Range SptVersion { get; init; } = new( ">=4.1.3 <4.2.0" );
+#endif
   public bool HasPrepatcher { get; init; } = false;
   public List<string>? Incompatibilities { get; init; }
   public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }

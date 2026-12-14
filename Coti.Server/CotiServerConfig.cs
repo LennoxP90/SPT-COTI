@@ -71,6 +71,7 @@ public class CotiServerConfig
         {
           Trader = file?.Riser?.Trader ?? new CotiRiserTraderSettings(),
           Loot = file?.Riser?.Loot ?? new CotiRiserLootSettings(),
+          Rings = file?.Riser?.Rings ?? new CotiRingSettings(),
         },
       };
     }
@@ -122,6 +123,9 @@ public class CotiServerConfig
       Riser.Loot.OnBots = riserLoot.OnBots;
       Riser.Loot.BotChance = riserLoot.BotChance;
     }
+
+    if( file.Riser?.Rings is { } rings )
+      Riser.Rings.DropExtraSize = rings.DropExtraSize;
   }
 
   /// <summary>
@@ -231,6 +235,23 @@ public class CotiRiserSettings
 
   [JsonPropertyName( "loot" )]
   public CotiRiserLootSettings Loot { get; set; } = new();
+
+  [JsonPropertyName( "rings" )]
+  public CotiRingSettings Rings { get; set; } = new();
+}
+
+/// <summary>
+/// The thermal scope rings' item data. Read when the items are registered, so a change takes a server restart.
+/// </summary>
+public class CotiRingSettings
+{
+  /// <summary>
+  /// False keeps what the rings inherit from the ring mounts they clone: TSR-1 and TSR-2 add one row (ExtraSizeUp 1)
+  /// to what they are fitted to. True removes that modifier from every ring whose donor has it. See
+  /// the design notes.
+  /// </summary>
+  [JsonPropertyName( "dropExtraSize" )]
+  public bool DropExtraSize { get; set; }
 }
 
 /// <summary>

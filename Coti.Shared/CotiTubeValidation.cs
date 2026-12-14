@@ -16,6 +16,21 @@ namespace Coti.Shared
     {
       device.Text = Readable( device.Text, source, "text", warnings );
 
+      if( device.Fusion )
+      {
+        // Nothing mounts on a fusion goggle: the layout only places its circles, and no tube pose or pod is kept.
+        device.Tubes = null;
+
+        if( device.Layout != null && !CotiLayouts.TryGet( device.Layout, out _ ) )
+        {
+          warnings.Add( $"{source}: names layout \"{device.Layout}\", which is not one of " +
+              $"{string.Join( ", ", CotiLayouts.All.Select( l => l.Name ) )} - drawn as one circle from the mask" );
+          device.Layout = null;
+        }
+
+        return;
+      }
+
       if( device.Layout == null && device.Tubes == null )
         return;
 

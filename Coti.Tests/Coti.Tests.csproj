@@ -5,6 +5,13 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <!-- Same SptTarget axis as the other projects: the linked shared source carries #if SPT41 / SPT50 code,
+       so run the suite once per target (dotnet test -p:SptTarget=5.0). Default is 4.1. -->
+  <PropertyGroup>
+    <SptTarget Condition="'$(SptTarget)' == ''">4.1</SptTarget>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SptTarget)' == '4.1'"><DefineConstants>$(DefineConstants);SPT41</DefineConstants></PropertyGroup>
+  <PropertyGroup Condition="'$(SptTarget)' == '5.0'"><DefineConstants>$(DefineConstants);SPT50</DefineConstants></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
@@ -14,7 +21,12 @@
   <ItemGroup>
     <EmbeddedResource Include="..\hosts\*.json" Link="Hosts\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\addons\*\*.json" Link="Hosts\%(Filename)%(Extension)" />
+    <!-- Local-only addons repeat public device ids, so they embed apart from Hosts\ and only where the folder exists. -->
+    <EmbeddedResource Include="..\addons-local\*\*.json" Link="LocalHosts\%(Filename)%(Extension)" />
   </ItemGroup>
+  <PropertyGroup Condition="Exists('..\addons-local')">
+    <DefineConstants>$(DefineConstants);COTI_LOCAL_ADDONS</DefineConstants>
+  </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="..\Coti.Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
@@ -37,5 +49,14 @@
     <Compile Include="..\Coti.Client\CotiPublishReport.cs" Link="Client\CotiPublishReport.cs" />
     <Compile Include="..\Coti.Client\CotiMaskNudge.cs" Link="Client\CotiMaskNudge.cs" />
     <Compile Include="..\Coti.Client\CotiAttachCache.cs" Link="Client\CotiAttachCache.cs" />
+
+    <!--
+      BOTH serialiser policy halves. Each client project compiles only the one its framework can
+      carry, so this is the only assembly where the two exist together - which is what lets
+      CotiWireContractTests hold the 4.x Newtonsoft line and the 5.0 System.Text.Json line to the
+      same wire format instead of testing whichever one happened to be linked.
+    -->
+    <Compile Include="..\Coti.Client\CotiJsonPolicy.Newtonsoft.cs" Link="Client\CotiJsonPolicy.Newtonsoft.cs" />
+    <Compile Include="..\Coti.Client\CotiJsonPolicy.Stj.cs" Link="Client\CotiJsonPolicy.Stj.cs" />
   </ItemGroup>
 </Project>

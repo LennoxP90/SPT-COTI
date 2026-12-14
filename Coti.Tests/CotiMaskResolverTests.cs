@@ -105,7 +105,7 @@ public class CotiMaskResolverTests
 
             using var stream = assembly.GetManifestResourceStream( name )!;
             using var reader = new System.IO.StreamReader( stream );
-            result.Add( JsonConvert.DeserializeObject<CotiDeviceDto>( reader.ReadToEnd() )! );
+            result.Add( JsonConvert.DeserializeObject<CotiDeviceDto>( reader.ReadToEnd(), Coti.Client.CotiJsonPolicy.Newtonsoft )! );
         }
 
         Assert.True( result.Count >= 5, "expected at least 5 shipped device files, found " + result.Count );

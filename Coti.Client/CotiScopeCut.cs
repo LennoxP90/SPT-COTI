@@ -146,11 +146,11 @@ namespace Coti.Client
 
       var cache = sight.GetComponentInParent<ScopePrefabCache>();
       var root = cache != null ? cache.transform : sight.transform;
-      root.GetComponentsInChildren( true, Groups );
+      root.ChildrenInto( true, Groups );
       var coarse = CotiLodCut.CoarseOnly( LodEntries( Groups ) );
       Groups.Clear();
 
-      root.GetComponentsInChildren( true, Found );
+      root.ChildrenInto( true, Found );
       foreach( var renderer in Found )
       {
         if( renderer is ParticleSystemRenderer || renderer is LineRenderer || renderer is TrailRenderer

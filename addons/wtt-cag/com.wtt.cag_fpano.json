@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "device": "com.wtt.cag_fpano",
+  "displayName": "L3Harris F-PANO",
+  "requires": "com.wtt.cag",
+  "tuned": true,
+  "fusion": true,
+  "hosts": [
+    {
+      "id": "6aece3759b55c16086112d9e",
+      "prefab": "nvg_l3_fpano_fde.bundle"
+    }
+  ],
+  "mask": {
+    "centerX": 0.5371,
+    "centerY": 0.4992,
+    "radius": 0.28506,
+    "feather": 0.01
+  },
+  "layout": "quad"
+}
