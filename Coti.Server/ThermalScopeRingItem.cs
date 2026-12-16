@@ -98,6 +98,10 @@ public class ThermalScopeRingItemFactory( ISptLogger<ThermalScopeRingItemFactory
         },
       };
 
+#if SPT50
+      // StackMaxSize, Weight and the other value members the override leaves out come from the donor, as on 4.1
+      SourceDefaults.Fill( details, templateTable, nameof( TemplateItemProperties.ExtraSizeUp ), nameof( TemplateItemProperties.ExtraSizeDown ), nameof( TemplateItemProperties.ExtraSizeLeft ), nameof( TemplateItemProperties.ExtraSizeRight ) );
+#endif
       var result = customItemService.CreateItemFromClone( details );
       if( result.Success != true )
         logger.Error( $"[COTI] Scope ring {v.TplId} not created: {string.Join( "; ", result.Errors ?? [] )}" );

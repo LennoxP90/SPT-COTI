@@ -105,6 +105,10 @@ public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger
       },
     };
 
+#if SPT50
+    // 5.0 writes every value member the override leaves unset over the donor (decision 2026-12-16-createitemfromclone-sweep); the footprint is set on purpose, zero included
+    SourceDefaults.Fill( details, templateTable, nameof( TemplateItemProperties.ExtraSizeUp ), nameof( TemplateItemProperties.ExtraSizeDown ), nameof( TemplateItemProperties.ExtraSizeLeft ), nameof( TemplateItemProperties.ExtraSizeRight ) );
+#endif
     var result = customItemService.CreateItemFromClone( details );
     if( result.Success != true )
       logger.Error( $"[COTI] Thermal riser {colourway.TplId} not created: {string.Join( "; ", result.Errors ?? [] )}" );
