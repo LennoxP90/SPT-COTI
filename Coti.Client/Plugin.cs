@@ -189,18 +189,18 @@ namespace Coti.Client
 
       if( BtdhCompatPatch.Target() == null )
       {
-        Log.LogInfo( "[COTI] BTDH detected but TranslateCommand target not found - riser toggles via COTI keys only" );
+        Log.LogInfo( "[COTI] BTDH detected but its wheel's ApplyWeapon was not found - the wheel cannot switch COTI devices, use COTI's own key" );
         return;
       }
 
       try
       {
         new BtdhCompatPatch().Enable();
-        Log.LogInfo( "[COTI] BTDH compatibility enabled - riser toggles via COTI power sequence" );
+        Log.LogInfo( "[COTI] BTDH compatibility enabled - its wheel switches the riser and scope rings through COTI's power sequence" );
       }
       catch( Exception ex )
       {
-        Log.LogError( $"[COTI] BTDH compatibility patch failed to enable - riser toggles via COTI keys only: {ex}" );
+        Log.LogError( $"[COTI] BTDH compatibility patch failed to enable - the wheel cannot switch COTI devices, use COTI's own key: {ex}" );
       }
 #endif
     }

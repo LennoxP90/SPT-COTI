@@ -1,7 +1,6 @@
 using System;
 using System.Reflection;
 using Comfort.Common;
-using Coti.Shared;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
@@ -13,44 +12,24 @@ namespace Coti.Client.Patches
 {
 #if SPT41 || SPT40
   /// <summary>
-  /// BetterTacticalDevicesHandling (BTDH) hooks the same input path COTI does to build its
-  /// tactical-device wheel. When both are present BTDH shows the thermal riser (and scope rings)
-  /// in its wheel but cannot toggle them — COTI's filter on GetCurrentLightStates removes the
-  /// riser from the light list, so BTDH's toggle has nothing to act on.
+  /// BetterTacticalDevicesHandling (BTDH) lists every light on the gun in its wheel. A click builds the weapon's light
+  /// states from FirearmHandsInputTranslator.GetCurrentLightStates, swaps in the clicked device's new state and hands the
+  /// result to DeviceWheel.ApplyWeapon. COTI removes its riser and scope rings from GetCurrentLightStates so the
+  /// flashlight keys leave them alone (RiserTacticalKeysPatch), which leaves BTDH nothing to switch. BtdhCompatPatch
+  /// catches ApplyWeapon and, when the clicked device is one of COTI's, runs COTI's own power sequence instead.
+  /// BTDH itself is not changed; this only attaches to it at run time.
   ///
-  /// BTDH is 4.1-only and will not be ported to 5.0. This patch only compiles on 4.1.
-  ///
-  /// This patch detects BTDH at runtime via its GUID. When BTDH is present it hooks
-  /// TranslateCommand on FirearmHandsInputTranslator, intercepts ToggleTacticalDevice for a COTI
-  /// riser before BTDH sees it, and routes the press through COTI's power sequence instead.
-  ///
-  /// The goggle-mounted ECOTI (the clip-on thermal) is not a LightComponent and does not appear
-  /// in BTDH's wheel at all — only the riser and scope rings need command routing here.
+  /// BTDH's own tactical key reads the same filtered list, so it leaves COTI's devices alone as well. The goggle-mounted
+  /// ECOTI is not a LightComponent and is not in the wheel. BTDH is 4.1 only, so this compiles only there.
   /// </summary>
   internal static class BtdhCompat
   {
-    internal const string Guid = "com.dmnv.bettertacticaldeviceshandling";
-    internal static bool Enabled;
-
-    /// <summary>Set by the plugin when BTDH is detected at runtime.</summary>
-    internal static void SetEnabled( bool value ) => Enabled = value;
-
-    /// <summary>True when a BTDH type is loaded. Safe without assembly reference.</summary>
+    /// <summary>True when a BTDH type is loaded. Needs no assembly reference.</summary>
     internal static bool IsPresent()
     {
-      if( Enabled )
-        return true;
-
       // BTDH 1.3.1 keeps its plugin class in the .Client namespace; the bare name is the earlier layout.
-      var t = AccessTools.TypeByName( "BetterTacticalDevicesHandling.Client.Plugin" )
-              ?? AccessTools.TypeByName( "BetterTacticalDevicesHandling.Plugin" );
-      if( t != null )
-      {
-        Enabled = true;
-        return true;
-      }
-
-      return false;
+      return AccessTools.TypeByName( "BetterTacticalDevicesHandling.Client.Plugin" ) != null
+             || AccessTools.TypeByName( "BetterTacticalDevicesHandling.Plugin" ) != null;
     }
   }
 
@@ -59,45 +38,30 @@ namespace Coti.Client.Patches
   {
     internal static MethodBase Target()
     {
-      var type = AccessTools.TypeByName( "EFT.FirearmHandsInputTranslator" );
-      if( type == null )
-        return null;
-
-      return AccessTools.Method( type, "TranslateCommand",
-          new[] { typeof( EFT.InputSystem.ECommand ) } );
+      var wheel = AccessTools.TypeByName( "BetterTacticalDevicesHandling.Client.Wheel.DeviceWheel" );
+      return wheel == null ? null : AccessTools.Method( wheel, "ApplyWeapon", new[] { typeof( LightsState ) } );
     }
 
     protected override MethodBase GetTargetMethod() => Target();
 
+    // target is the clicked device's new state; its Id is the item's id.
     [PatchPrefix]
-    private static bool Prefix( EFT.InputSystem.ECommand command, ref EFT.InputSystem.InputNode.ETranslateResult __result )
+    private static bool Prefix( LightsState target )
     {
-      if( !BtdhCompat.Enabled || command != EFT.InputSystem.ECommand.ToggleTacticalDevice )
-        return true;
-
       try
       {
         var world = Singleton<GameWorld>.Instantiated ? Singleton<GameWorld>.Instance : null;
-        var weapon = world?.MainPlayer?.HandsController?.Item as Weapon;
-        if( weapon == null )
+        if( !RiserLights.IsRiser( world?.MainPlayer?.HandsController?.Item, target.Id ) )
           return true;
 
-        foreach( var item in weapon.GetAllItems() )
-        {
-          if( !ThermalRiserState.IsRiser( new MongoID( item.TemplateId ) ) )
-            continue;
-
-          ThermalRiserState.RequestToggle();
-          __result = EFT.InputSystem.InputNode.ETranslateResult.Block;   // handled: BTDH's own toggle does not run
-          return false;
-        }
+        ThermalRiserState.RequestToggle();
+        return false;   // handled: BTDH would apply the state to a light list COTI has already taken the device out of
       }
       catch( Exception ex )
       {
         Plugin.Log?.LogError( $"[COTI] BtdhCompatPatch failed: {ex}" );
+        return true;
       }
-
-      return true;
     }
   }
 #endif

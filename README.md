@@ -118,10 +118,10 @@ holographic sight and draws the heat inside that sight's own window. No goggles 
   height for the glass. A green LED on the back glows while the riser is on, and other players see it too. `T` and
   `Ctrl+T` leave it alone, so it never switches with your flashlight. Rebind it in F12 (Controls, Riser Power
   Toggle). Shift is also Sprint, so a press while running forward starts a sprint as well.
-- **With Better Tactical Devices Handling (SPT 4.1).** Without it, `T` leaves the riser alone as above. With it
-  installed, its tactical-device toggle (the same command `T` sends) switches a riser on the gun in hand through the same
-  power sequence, so the riser can be switched from BTDH's overlay as well as with `Shift+N`. Needs BTDH 1.3.1; the
-  game's log shows `BTDH compatibility enabled` at start-up when COTI has found it.
+- **With Better Tactical Devices Handling (SPT 4.1).** `T` still leaves the riser alone, and so does BTDH's own tactical key.
+  BTDH's wheel lists the riser and the TSR rings, and a click on their tile runs the same power sequence as `Shift+N`. The
+  goggle-mounted COTI is not in the wheel and keeps `Ctrl+N`. Needs BTDH 1.3.1; the game's log shows
+  `BTDH compatibility enabled` at start-up when COTI has found it.
 - **The same image.** Heat draws white-hot in the window, in Outline or Full. `Alt+N` switches the one mode both
   devices share; the new mode's name shows in the riser's sight while you aim through it, otherwise in the goggle
   view.
