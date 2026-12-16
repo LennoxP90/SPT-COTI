@@ -351,6 +351,8 @@ public class CotiShippedDevicesTests
         foreach (var (name, element) in ShippedDevices())
         {
             var device = Parse(element);
+            if (device.Fusion)
+                continue;   // a fusion goggle declares no tubes
             Assert.True(CotiLayouts.TryGet(device.Layout, out var layout), name + ": unknown layout \"" + device.Layout + "\"");
             foreach (var tube in layout.Tubes)
                 Assert.True(device.Tubes!.ContainsKey(tube.Label), name + " does not pose " + tube.Label);
@@ -372,7 +374,8 @@ public class CotiShippedDevicesTests
                         && Near(circle.Radius, device.Mask.Radius) && Near(circle.Feather, device.Mask.Feather),
                 $"{name}: mask {device.Mask.CenterX}/{device.Mask.CenterY}/{device.Mask.Radius}/{device.Mask.Feather} " +
                 $"is not the home tube's {circle.CenterX}/{circle.CenterY}/{circle.Radius}/{circle.Feather}");
-            Assert.True(SameMount(device.Tubes![layout.Home].Mount, device.Mount), name + ": mount is not the home tube's");
+            if (!device.Fusion)   // a fusion goggle has no tubes, so no mount to compare
+                Assert.True(SameMount(device.Tubes![layout.Home].Mount, device.Mount), name + ": mount is not the home tube's");
         }
     }
 
@@ -406,7 +409,7 @@ public class CotiShippedDevicesTests
         // Every other goggle flips as one unit, which the night vision's own on and off already covers.
         foreach (var (name, element) in ShippedDevices())
         {
-            var podded = Parse(element).Tubes!.Values.Any(t => t.Pod != null);
+            var podded = Parse(element).Tubes?.Values.Any(t => t.Pod != null) ?? false;
             var c11 = name.EndsWith(".com.c11.truenorth4_argus_chimera.json") || name.EndsWith(".com.c11.truenorth4_dtnvs.json");
             Assert.True(podded == c11, name + (podded ? " declares a pod" : " declares no pod"));
         }

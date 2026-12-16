@@ -2,6 +2,11 @@
 // - no Unity, no BepInEx - because Coti.Tests source-links this file.
 using System.Collections.Generic;
 using Coti.Shared;
+#if SPT50
+using System.Text.Json.Serialization;
+#else
+using Newtonsoft.Json;
+#endif
 
 namespace Coti.Client
 {
@@ -50,7 +55,12 @@ namespace Coti.Client
     public CotiTextBlockDto? Text { get; set; }
 
     // Written only when true, so a normal device carries no fusion key on the publish route.
+#if SPT50
+    [JsonPropertyName( "fusion" )]
+    [JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingDefault )]
+#else
     [JsonProperty( "fusion", DefaultValueHandling = DefaultValueHandling.Ignore )]
+#endif
     public bool Fusion { get; set; }
 
     public static CotiDeviceDto FromShared( CotiDeviceFile source )

@@ -183,16 +183,26 @@ namespace Coti.Client
 
     private static void EnableBtdhCompat()
     {
+#if SPT41 || SPT40
       if( !BtdhCompat.IsPresent() )
         return;
 
-      if( BtdhCompatPatch.Target() != null )
+      if( BtdhCompatPatch.Target() == null )
       {
-        TryEnable( nameof( BtdhCompatPatch ), () => new BtdhCompatPatch() );
+        Log.LogInfo( "[COTI] BTDH detected but TranslateCommand target not found - riser toggles via COTI keys only" );
+        return;
+      }
+
+      try
+      {
+        new BtdhCompatPatch().Enable();
         Log.LogInfo( "[COTI] BTDH compatibility enabled - riser toggles via COTI power sequence" );
       }
-      else
-        Log.LogInfo( "[COTI] BTDH detected but TranslateCommand target not found - riser toggles via COTI keys only" );
+      catch( Exception ex )
+      {
+        Log.LogError( $"[COTI] BTDH compatibility patch failed to enable - riser toggles via COTI keys only: {ex}" );
+      }
+#endif
     }
 
     private static void EnablePipBypass()

@@ -71,6 +71,7 @@ public class CotiServerConfig
         {
           Trader = file?.Riser?.Trader ?? new CotiRiserTraderSettings(),
           Loot = file?.Riser?.Loot ?? new CotiRiserLootSettings(),
+          DropExtraSize = file?.Riser?.DropExtraSize ?? false,
           Rings = file?.Riser?.Rings ?? new CotiRingSettings(),
         },
       };
@@ -123,6 +124,9 @@ public class CotiServerConfig
       Riser.Loot.OnBots = riserLoot.OnBots;
       Riser.Loot.BotChance = riserLoot.BotChance;
     }
+
+    if( file.Riser is not null )
+      Riser.DropExtraSize = file.Riser.DropExtraSize;
 
     if( file.Riser?.Rings is { } rings )
       Riser.Rings.DropExtraSize = rings.DropExtraSize;
@@ -235,6 +239,13 @@ public class CotiRiserSettings
 
   [JsonPropertyName( "loot" )]
   public CotiRiserLootSettings Loot { get; set; } = new();
+
+  /// <summary>
+  /// False keeps what the riser inherits from its donor (LaRue LT101): ExtraSizeUp 1.
+  /// True removes that modifier, so the riser adds no extra height to the weapon it mounts on.
+  /// </summary>
+  [JsonPropertyName( "dropExtraSize" )]
+  public bool DropExtraSize { get; set; }
 
   [JsonPropertyName( "rings" )]
   public CotiRingSettings Rings { get; set; } = new();

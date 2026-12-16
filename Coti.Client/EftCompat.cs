@@ -539,7 +539,12 @@ namespace Coti.Client
 
     internal static PropertyInfo OpticCameraManagerProperty()
     {
+#if SPT50
+      // 1.3.5 declares OpticCameraManager on the ICameraManager interface, implemented by the Mono or RenderStack manager.
+      return RequireProperty( typeof( EFT.CameraControl.ICameraManager ), "OpticCameraManager" );
+#else
       return RequireProperty( CameraManagerType, "OpticCameraManager" );
+#endif
     }
 
     internal static PropertyInfo OpticCameraProperty()

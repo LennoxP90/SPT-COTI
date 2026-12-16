@@ -55,7 +55,7 @@ public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger
 
   public Task OnLoadAsync( CancellationToken cancellationToken )
   {
-    var drop = config.Riser.Footprint.DropExtraSize;
+    var drop = config.Riser.DropExtraSize;
     foreach( var colourway in ThermalRiser.Colourways )
       Create( colourway, drop );
 

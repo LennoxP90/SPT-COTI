@@ -17,6 +17,7 @@
       "onBots": true,
       "botChance": 0.05
     },
+    "dropExtraSize": false,
     "rings": {
       "dropExtraSize": false
     }

@@ -99,13 +99,6 @@ and look at the game-sized screen in the corner of the view.
    to 1.5 times the default.
 4. Press **Save**. A raid already running takes the change; otherwise it applies in the next raid.
 
-![The mount editor with the circles moved and the second one enlarged](media/370-editor-after.jpg)
-
-In game, the same GPNVG-18 with its default circles, then with the outer pair spread and one circle enlarged:
-
-![Default circles](media/370-ingame-default.jpg)
-![Spread circles](media/370-ingame-spread.jpg)
-
 A goggle you never touch looks exactly as before. The move is the same distance on 16:9, 16:10 and 21:9. A goggle with
 one circle keeps its mask. An older COTI ignores the change and draws the circles at the default places, and a goggle
 saved from an older mount editor loses it.
@@ -125,6 +118,10 @@ holographic sight and draws the heat inside that sight's own window. No goggles 
   height for the glass. A green LED on the back glows while the riser is on, and other players see it too. `T` and
   `Ctrl+T` leave it alone, so it never switches with your flashlight. Rebind it in F12 (Controls, Riser Power
   Toggle). Shift is also Sprint, so a press while running forward starts a sprint as well.
+- **With Better Tactical Devices Handling (SPT 4.1).** Without it, `T` leaves the riser alone as above. With it
+  installed, its tactical-device toggle (the same command `T` sends) switches a riser on the gun in hand through the same
+  power sequence, so the riser can be switched from BTDH's overlay as well as with `Shift+N`. Needs BTDH 1.3.1; the
+  game's log shows `BTDH compatibility enabled` at start-up when COTI has found it.
 - **The same image.** Heat draws white-hot in the window, in Outline or Full. `Alt+N` switches the one mode both
   devices share; the new mode's name shows in the riser's sight while you aim through it, otherwise in the goggle
   view.

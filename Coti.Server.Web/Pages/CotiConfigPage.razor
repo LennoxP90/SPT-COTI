@@ -73,6 +73,17 @@
     </MudPaper>
 
     <MudPaper Class="pa-6 mb-4" Elevation="2">
+      @Header("Riser footprint", "Item data, read when the server starts: restart the server, then relaunch the game client.")
+      <MudSwitch T="bool" Color="Color.Primary" Label="Drop the extra footprint row"
+                 Value="@file.Riser.DropExtraSize" ValueChanged="@(v => Set(() => file.Riser.DropExtraSize = v))" />
+      <MudText Typo="Typo.body2" Class="mud-text-secondary">
+        The riser is built from a LaRue LT101 donor that makes whatever it is fitted to one row taller in the
+        grid. On, the riser loses that row. Off keeps the donor's footprint, as before. It changes the stash
+        footprint only, never the sight line.
+      </MudText>
+    </MudPaper>
+
+    <MudPaper Class="pa-6 mb-4" Elevation="2">
       @Header("Flea market", "Peacekeeper's offer reaches the flea either way. This only decides whether simulated player offers are generated, and whether you can list one yourself. Relaunch the game client to see it.")
       <MudSwitch T="bool" Color="Color.Primary" Label="Players can sell it on the flea"
                  Value="@file.Flea.PlayerSellable" ValueChanged="@(v => Set(() => file.Flea.PlayerSellable = v))" />
