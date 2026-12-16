@@ -556,16 +556,22 @@ public class CotiWireContractTests
         Assert.Equal(0.1f, client.Dx);
     }
 
+    // The client DTO's attributes belong to the build (System.Text.Json on 5.0, Newtonsoft on 4.x), so these two use the serialiser
+    // that build's client really uses, through the same policies as the tests above.
+#if SPT50
+    private const bool ThisBuildsClientIsStj = true;
+#else
+    private const bool ThisBuildsClientIsStj = false;
+#endif
+
     [Fact]
     public void FusionCrossesBothWays()
     {
         var device = Sample();
         device.Fusion = true;
 
-        var toClient = Newtonsoft.Json.JsonConvert.DeserializeObject<ClientDto>(
-            System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(device)))!.ToShared();
-        var toServer = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(
-            Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(device)))!.ToShared();
+        var toClient = ClientReads<ClientDto>(System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(device)), ThisBuildsClientIsStj).ToShared();
+        var toServer = System.Text.Json.JsonSerializer.Deserialize<ServerDto>(ClientWrites(ClientDto.FromShared(device), ThisBuildsClientIsStj))!.ToShared();
 
         Assert.True(toClient.Fusion);
         Assert.True(toServer.Fusion);
@@ -576,7 +582,7 @@ public class CotiWireContractTests
     {
         // A file the mount editor saves must not gain a key older releases never wrote.
         Assert.DoesNotContain("fusion", System.Text.Json.JsonSerializer.Serialize(ServerDto.FromShared(Sample())));
-        Assert.DoesNotContain("fusion", Newtonsoft.Json.JsonConvert.SerializeObject(ClientDto.FromShared(Sample())));
+        Assert.DoesNotContain("fusion", ClientWrites(ClientDto.FromShared(Sample()), ThisBuildsClientIsStj));
     }
 
     [Fact]

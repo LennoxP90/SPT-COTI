@@ -89,7 +89,15 @@ public class ThermalRiserItemFactory( ISptLogger<ThermalRiserItemFactory> logger
         Height = 1,
         ModesCount = new ListOrT<int>( null, 1 ),
         Prefab = new Prefab { Path = colourway.BundleKey, Rcid = "" },
+#if SPT50
+        // 5.0's fields are not nullable, so a side left unstated would be written as 0: state every side, as the rings do.
+        ExtraSizeUp = CotiRingFootprint.Override( dropExtraSize, donorProps?.ExtraSizeUp ) ?? donorProps?.ExtraSizeUp ?? 0,
+        ExtraSizeDown = CotiRingFootprint.Override( dropExtraSize, donorProps?.ExtraSizeDown ) ?? donorProps?.ExtraSizeDown ?? 0,
+        ExtraSizeLeft = CotiRingFootprint.Override( dropExtraSize, donorProps?.ExtraSizeLeft ) ?? donorProps?.ExtraSizeLeft ?? 0,
+        ExtraSizeRight = CotiRingFootprint.Override( dropExtraSize, donorProps?.ExtraSizeRight ) ?? donorProps?.ExtraSizeRight ?? 0,
+#else
         ExtraSizeUp = CotiRingFootprint.Override( dropExtraSize, donorProps?.ExtraSizeUp ),
+#endif
       },
       Locales = new Dictionary<string, LocaleDetails>
       {
