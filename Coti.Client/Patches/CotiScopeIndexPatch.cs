@@ -1,3 +1,4 @@
+#if !SPT50
 using System.Linq;
 using System.Reflection;
 using EFT;
@@ -10,7 +11,7 @@ namespace Coti.Client.Patches
 {
   /// <summary>
   /// The item factory receives every template in its constructor, before any scope can be shown: the one moment the
-  /// magnified scope index is built. Singleton.Instantiated is still false here, so the instance is read directly.
+  /// magnified scope index is built. Not compiled for 5.0, where the index is built from CotiScopeIndex.OnBundleLoading. Singleton.Instantiated is still false here, so the instance is read directly.
   /// </summary>
   public class CotiScopeIndexPatch : ModulePatch
   {
@@ -31,3 +32,4 @@ namespace Coti.Client.Patches
     }
   }
 }
+#endif

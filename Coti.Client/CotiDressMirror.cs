@@ -1,3 +1,6 @@
+#if SPT50
+using System;
+#endif
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -11,6 +14,15 @@ namespace Coti.Client
     private Renderer[] _coti;
     private Renderer _host;
     private ShadowCastingMode _lastLogged = (ShadowCastingMode)( -1 );
+
+#if SPT50
+    /// <summary>
+    /// il2cpp builds injected components from native code through this constructor.
+    /// </summary>
+    public CotiDressMirror( IntPtr pointer ) : base( pointer )
+    {
+    }
+#endif
 
     public static void Register( GameObject itemView, Transform bone )
     {
