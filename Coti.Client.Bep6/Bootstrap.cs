@@ -31,28 +31,33 @@ namespace Coti.Client
     {
       Plugin.Log = Log;
 
-      CotiUnityInteropBep6.Install();
-      CotiSocketTrustBep6.Install();
+      var headless = IL2CPPChainloader.Instance.Plugins.ContainsKey( "com.fika.headless" );
 
-      // SPT's PatchConstants does not exist on 5.0, so the session is walked from the game's own
-      // application singleton. Returning null before the session exists is expected, not a fault -
-      // see CotiSession.
-      CotiSession.PlayerItemsProvider = PlayerItems;
-
-      // CotiDressMirror is a MonoBehaviour that COTI adds to game objects. Under il2cpp the
-      // runtime has to be told a managed type exists before anything can AddComponent it, and the
-      // failure without this is a native-side type lookup, not a C# exception.
-      if( !ClassInjector.IsTypeRegisteredInIl2Cpp<CotiDressMirror>() )
-        ClassInjector.RegisterTypeInIl2Cpp<CotiDressMirror>();
-
-      // BepInEx 6 here has no Color converter, and binding the heat colour without one fails the whole plugin load.
-      if( !BepInEx.Configuration.TomlTypeConverter.CanConvert( typeof( Color ) ) )
+      if( !headless )
       {
-        BepInEx.Configuration.TomlTypeConverter.AddConverter( typeof( Color ), new BepInEx.Configuration.TypeConverter
+        CotiUnityInteropBep6.Install();
+        CotiSocketTrustBep6.Install();
+
+        // SPT's PatchConstants does not exist on 5.0, so the session is walked from the game's own
+        // application singleton. Returning null before the session exists is expected, not a fault -
+        // see CotiSession.
+        CotiSession.PlayerItemsProvider = PlayerItems;
+
+        // CotiDressMirror is a MonoBehaviour that COTI adds to game objects. Under il2cpp the
+        // runtime has to be told a managed type exists before anything can AddComponent it, and the
+        // failure without this is a native-side type lookup, not a C# exception.
+        if( !ClassInjector.IsTypeRegisteredInIl2Cpp<CotiDressMirror>() )
+          ClassInjector.RegisterTypeInIl2Cpp<CotiDressMirror>();
+
+        // BepInEx 6 here has no Color converter, and binding the heat colour without one fails the whole plugin load.
+        if( !BepInEx.Configuration.TomlTypeConverter.CanConvert( typeof( Color ) ) )
         {
-          ConvertToString = ( value, _ ) => { var c = (Color)value; return CotiColourHex.Format( c.r, c.g, c.b, c.a ); },
-          ConvertToObject = ( text, _ ) => CotiColourHex.TryParse( text, out var r, out var g, out var b, out var a ) ? new Color( r, g, b, a ) : Color.white,
-        } );
+          BepInEx.Configuration.TomlTypeConverter.AddConverter( typeof( Color ), new BepInEx.Configuration.TypeConverter
+          {
+            ConvertToString = ( value, _ ) => { var c = (Color)value; return CotiColourHex.Format( c.r, c.g, c.b, c.a ); },
+            ConvertToObject = ( text, _ ) => CotiColourHex.TryParse( text, out var r, out var g, out var b, out var a ) ? new Color( r, g, b, a ) : Color.white,
+          } );
+        }
       }
 
       Plugin.Initialise( Config, IL2CPPChainloader.Instance.Plugins.ContainsKey );
@@ -65,7 +70,8 @@ namespace Coti.Client
 
       // AddComponent registers the type and parents it to BepInEx's own persistent object, so the
       // component outlives every scene load without a DontDestroyOnLoad call here.
-      AddComponent<CotiHostBehaviour>();
+      if( !headless )
+        AddComponent<CotiHostBehaviour>();
     }
 
     /// <summary>
