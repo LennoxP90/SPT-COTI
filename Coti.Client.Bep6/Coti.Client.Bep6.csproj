@@ -42,7 +42,7 @@
 
   <PropertyGroup>
     <SptTarget Condition="'$(SptTarget)' == ''">5.0</SptTarget>
-    <SptRoot Condition="'$(SptRoot)' == ''">F:\Games\SPT-5.0\Clean</SptRoot>
+    <SptRoot Condition="'$(SptRoot)' == ''">F:\Games\SPT-5.0\Dev\Clean\client</SptRoot>
     <SptInterop>$(SptRoot)\BepInEx\interop</SptInterop>
     <SptBepCore>$(SptRoot)\BepInEx\core</SptBepCore>
     <SptTushonka>$(SptRoot)\BepInEx\plugins\sptushonka</SptTushonka>

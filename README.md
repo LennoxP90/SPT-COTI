@@ -171,9 +171,19 @@ not a copy of the 3.x files.
 - **Added in 4.0.0:** per-tube circle position and size in the mount editor, `riser.rings.dropExtraSize` (TSR-1 and TSR-2
   stop adding a row to the gun's grid; off by default, restart the server after changing it), and heat that shows through
   foliage.
-- **Checked on 5.0:** circle and foliage frame times (the same median as the previous build) and heat through foliage on
-  one map. **Not checked yet:** the mount editor on 5.0, the footprint setting's grid size, foliage on a second map and a
-  Fika peer. The dead body outline report (Forge issue 11) is open.
+- **Also in 4.0.0:** on a Fika headless host COTI's client half does nothing, so it costs the host no frame time.
+- **Checked on 5.0** (test installs, 2026-12-10 to 2026-12-17): the goggle power sequence and thermal image; the TR-1 riser
+  with a red dot; a TSR ring on a red dot and on a magnified scope (heat inside the lens at 1x and at 6x, the reticle drawn
+  over it); the mount editor (drag, resize, typed values, reset, save, reload, and a push into a running raid with no
+  restart); the ring footprint setting (grid size with it on and off); heat through foliage (a bush and a pine on Customs,
+  a pine forest on Shoreline); open ground, a building and a window with no holes or missing patches; and two clients in
+  one Fika raid hosted by the headless (each saw the other's heat, and the green LED on the other's ring, lit and dark
+  with its owner's power).
+- **Not checked:** an SPT 5.0 server older than the build this was written against (`0208cf7`); heat through foliage
+  with bots moving through a forest; the headless host's COTI stand-down on its own.
+- **Known limits on 5.0:** the riser's sight window does not draw the Power Off and Initializing messages (the game's
+  font calls do not exist in this build); lamps and fires whose materials carry their own property block (fire barrel
+  coals, some lamps) take heat from the renderer-wide values only. The dead body outline report (Forge issue 11) is open.
 
 ## Requirements
 
