@@ -12,7 +12,7 @@ namespace Coti.Server;
 // the two branches, so it is hoisted here once.
 internal static class ModMetadataFields
 {
-  public const string ModGuid = "com.lennoxp90.coti.server";
+  public const string ModGuid = "com.lennoxp90.coti";
   public const string Name = "ECOTI";
   public const string Author = "LennoxP90";
   public const string Url = "https://github.com/LennoxP90/SPT-COTI";
