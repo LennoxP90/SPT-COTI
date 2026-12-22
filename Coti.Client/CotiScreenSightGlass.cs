@@ -45,7 +45,7 @@ namespace Coti.Client
           if( !CotiRenderTypeTag.IsGlassTag( tag ) )
             continue;
           Hidden.Add( new KeyValuePair<Material, string>( material, tag ) );
-          EftCompat.SetRenderType( material, CotiRenderTypeTag.SeenThrough );
+          material.SetOverrideTag( RenderType, CotiRenderTypeTag.SeenThrough );
         }
       }
       Renderers.Clear();
@@ -59,7 +59,7 @@ namespace Coti.Client
     {
       foreach( var entry in Hidden )
         if( entry.Key != null )
-          EftCompat.SetRenderType( entry.Key, entry.Value );
+          entry.Key.SetOverrideTag( RenderType, entry.Value );
       Hidden.Clear();
     }
   }

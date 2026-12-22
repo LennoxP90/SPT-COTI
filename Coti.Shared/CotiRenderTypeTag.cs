@@ -14,28 +14,12 @@ namespace Coti.Shared
     /// <summary>Unity's AlphaTest queue, for surfaces cut by their texture's alpha.</summary>
     public const int AlphaTest = 2450;
 
-    /// <summary>
-    /// The float property Coti/HeatOnly reads on a material to clip an Opaque surface by its alpha. 5.0 cannot retag a
-    /// material (SetOverrideTag is stripped), so the sweep sets this to 1 on what <see cref="IsCutOutOfDrawn"/> names.
-    /// </summary>
-    public const string ClipProperty = "_CotiClip";
-
     /// <summary>Unity's last opaque queue. Above it everything is see-through and must not hide heat.</summary>
     public const int GeometryLast = 2500;
 
     /// <summary>The RenderTypes Coti/HeatOnly has a sub-shader for, beside COTI's own (all named Coti...).</summary>
     private static readonly string[] Drawn =
       { "Opaque", "TransparentCutout", "TreeOpaque", "TreeBark", "TreeLeaf", "TreeTransparentCutout", "Grass" };
-
-    /// <summary>
-    /// Whether <see cref="For"/> changes a tag the shader already draws (Opaque in the AlphaTest queue, to cut out). Where a
-    /// build cannot set a material's RenderType (5.0 strips SetOverrideTag) such a change has no effect, and must not be handed
-    /// to the occluder stand-ins, which draw every renderer of the material again each frame.
-    /// </summary>
-    public static bool IsCutOutOfDrawn( string ownTag, int renderQueue )
-    {
-      return ownTag == "Opaque" && renderQueue >= AlphaTest && renderQueue <= GeometryLast;
-    }
 
     /// <summary>
     /// The tag to give a material, or null to leave it alone. A material in the opaque queues with no tag draws as a
@@ -48,7 +32,7 @@ namespace Coti.Shared
     {
       // A shader that declares Opaque but queues its material in AlphaTest is cut by its texture's alpha (EFT's SpeedTree
       // leaves and fronds): drawn as a solid card it would hide the heat behind every gap the eye sees through.
-      if( IsCutOutOfDrawn( ownTag, renderQueue ) )
+      if( ownTag == "Opaque" && renderQueue >= AlphaTest && renderQueue <= GeometryLast )
         return "TransparentCutout";
       if( !string.IsNullOrEmpty( ownTag ) && ( System.Array.IndexOf( Drawn, ownTag ) >= 0 || ownTag.StartsWith( "Coti" ) || !onSolidCollider ) )
         return null;
@@ -107,34 +91,6 @@ namespace Coti.Shared
     public static bool IsGlassTag( string tag )
     {
       return tag == GlassTag( CotiGlassMode.Plain ) || tag == GlassTag( CotiGlassMode.Reflections );
-    }
-  }
-
-  /// <summary>How a cold stand-in draws a surface whose RenderType cannot be overridden (EFT 1.3.5).</summary>
-  public enum CotiOccluderKind
-  {
-    None,
-    Opaque,
-    Cutout,
-    Glass,
-    GlassMirror,
-  }
-
-  public static class CotiOccluder
-  {
-    /// <summary>
-    /// The stand-in for the tag COTI would have given a material: a solid surface, one cut by its texture's alpha, plain
-    /// glass, or glass mirroring the bodies in front of it, both seen from both sides. Any other tag (particle-only, terrain drawn by COTI, scope glass) gets none.
-    /// </summary>
-    public static CotiOccluderKind For( string tag )
-    {
-      if( tag == "Opaque" )
-        return CotiOccluderKind.Opaque;
-      if( tag == "TransparentCutout" )
-        return CotiOccluderKind.Cutout;
-      if( tag == CotiRenderTypeTag.GlassTag( CotiGlassMode.Reflections ) )
-        return CotiOccluderKind.GlassMirror;
-      return tag == CotiRenderTypeTag.GlassTag( CotiGlassMode.Plain ) ? CotiOccluderKind.Glass : CotiOccluderKind.None;
     }
   }
 

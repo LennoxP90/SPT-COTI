@@ -26,7 +26,6 @@ namespace Coti.Client
     private const float ReflectedBodyMetres = 30f;
     private const int MaxDeviceLights = 32;
 
-    private static readonly int ClipId = Shader.PropertyToID( CotiRenderTypeTag.ClipProperty );
     private static readonly int HeatTempId = Shader.PropertyToID( "_CotiHeatTemp" );
     private static readonly int BulbsId = Shader.PropertyToID( "_CotiBulbs" );
     private static readonly int BulbCountId = Shader.PropertyToID( "_CotiBulbCount" );
@@ -126,10 +125,7 @@ namespace Coti.Client
 
       var world0 = Singleton<GameWorld>.Instantiated ? Singleton<GameWorld>.Instance : null;
       if( world0 != null && world0 == _world )
-      {
         CotiThermalTerrain.Update( camera, MeshMaterials );
-        CotiThermalOccluders.Update( camera );
-      }
 
       // Both thermal cameras call this; once a frame is enough.
       if( _frame == Time.frameCount )
@@ -230,12 +226,10 @@ namespace Coti.Client
       Prune( SpawnedLamps );
       Prune( SpawnedFires );
       _firstFrame = true;
-      CotiThermalOccluders.Begin();
       FindGlass();
       TagGlass( glass );
       TagParticleOnly();
       TagUntaggedMaterials();
-      CotiThermalOccluders.Prepare();
     }
 
     /// <summary>
@@ -330,21 +324,10 @@ namespace Coti.Client
         if( DecidedMaterials.TryGetValue( id, out var decided ) && decided == shaderId )
           continue;
         DecidedMaterials[id] = shaderId;
-        var ownTag = material.GetTag( "RenderType", false, "" );
-        var tag = CotiRenderTypeTag.For( ownTag, queue, SolidMaterials.Contains( id ) );
+        var tag = CotiRenderTypeTag.For( material.GetTag( "RenderType", false, "" ), queue, SolidMaterials.Contains( id ) );
         if( tag == null )
           continue;
-        if( !EftCompat.SetRenderType( material, tag ) )
-        {
-          // Without SetOverrideTag the retag has no effect. A material whose own tag is already drawn (alpha-tested foliage
-          // declaring Opaque) is flagged for the heat shader to clip by alpha; a stand-in would only draw its renderers a
-          // second time every frame (every leaf card in view). Any other goes to the occluder stand-ins.
-          if( CotiRenderTypeTag.IsCutOutOfDrawn( ownTag, queue ) )
-            material.SetFloat( ClipId, 1f );
-          else
-            CotiThermalOccluders.Want( material, tag );
-          continue;
-        }
+        material.SetOverrideTag( "RenderType", tag );
         tagged++;
       }
 
@@ -422,7 +405,7 @@ namespace Coti.Client
         foreach( var material in Slots )
           if( material != null && DecidedParticleMaterials.Add( material.GetInstanceID() )
               && CotiRenderTypeTag.IsParticleOnly( true, MeshMaterials.Contains( material ) ) )
-            EftCompat.SetRenderType( material, CotiRenderTypeTag.ParticleOnly );
+            material.SetOverrideTag( "RenderType", CotiRenderTypeTag.ParticleOnly );
       }
     }
 
@@ -474,8 +457,8 @@ namespace Coti.Client
       _glassMode = mode;
       var tag = CotiRenderTypeTag.GlassTag( mode );
       foreach( var material in Glass )
-        if( material != null && !EftCompat.SetRenderType( material, tag ) )
-          CotiThermalOccluders.Want( material, tag );
+        if( material != null )
+          material.SetOverrideTag( "RenderType", tag );
       _scopeGlassReflections = Plugin.Config.Image.ScopeGlassReflections;
       CotiScopeGlassTagger.Retag( CotiScopeGlass.Mode( mode, _scopeGlassReflections ), Glass );
     }

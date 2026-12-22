@@ -82,8 +82,8 @@ namespace Coti.Client
     // One bake's points as read back, read before the next is.
     private static readonly Vector4[] Readback = new Vector4[MaxPoints];
 #if SPT50
-    // The game's il2cpp build strips AsyncGPUReadback, so a bake is read with GetData once the GPU has had a few frames
-    // to finish it, and the read does not wait.
+    // The interop cannot rebuild AsyncGPUReadback.Request( ComputeBuffer, callback ), which throws NotSupportedException,
+    // so a bake is read with GetData once the GPU has had a few frames to finish it, and the read does not wait.
     private const int ReadAfterFrames = 3;
     private static readonly Queue<(Bake Bake, Kit Kit, int Frame)> Drawn = new Queue<(Bake, Kit, int)>();
 #endif

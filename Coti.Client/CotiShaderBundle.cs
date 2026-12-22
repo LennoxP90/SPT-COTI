@@ -28,8 +28,6 @@ namespace Coti.Client
     private const string GlowBakeShaderName = "Coti/GlowBake";
     private const string ScopeHoleShaderName = "Coti/ScopeHole";
     private const string ScopeVignetteShaderName = "Coti/ScopeVignette";
-    private const string OccluderShaderName = "Coti/Occluder";
-    private const string GlassMirrorShaderName = "Coti/GlassMirror";
 
     private static AssetBundle _bundle;
     private static Shader _overlay;
@@ -39,8 +37,6 @@ namespace Coti.Client
     private static Shader _glowBake;
     private static Shader _scopeHole;
     private static Shader _scopeVignette;
-    private static Shader _occluder;
-    private static Shader _glassMirror;
     private static Font _sightFont;
     private static bool _attempted;
 
@@ -113,28 +109,6 @@ namespace Coti.Client
         if( !_attempted )
           Load();
         return _scopeVignette;
-      }
-    }
-
-    /// <summary>A cold surface drawn where a RenderType cannot be overridden (CotiThermalOccluders), or null with a bundle that predates it.</summary>
-    internal static Shader Occluder
-    {
-      get
-      {
-        if( !_attempted )
-          Load();
-        return _occluder;
-      }
-    }
-
-    /// <summary>Glass mirroring bodies, drawn where a RenderType cannot be overridden, or null with a bundle that predates it.</summary>
-    internal static Shader GlassMirror
-    {
-      get
-      {
-        if( !_attempted )
-          Load();
-        return _glassMirror;
       }
     }
 
@@ -222,22 +196,6 @@ namespace Coti.Client
             _scopeHole = shader;
             if( verbose )
               Plugin.Log.LogInfo( $"[COTI] Loaded scope hole shader '{shader.name}' (isSupported={shader.isSupported})" );
-            continue;
-          }
-
-          if( shader.name == GlassMirrorShaderName )
-          {
-            _glassMirror = shader;
-            if( verbose )
-              Plugin.Log.LogInfo( $"[COTI] Loaded glass mirror shader '{shader.name}' (isSupported={shader.isSupported})" );
-            continue;
-          }
-
-          if( shader.name == OccluderShaderName )
-          {
-            _occluder = shader;
-            if( verbose )
-              Plugin.Log.LogInfo( $"[COTI] Loaded occluder shader '{shader.name}' (isSupported={shader.isSupported})" );
             continue;
           }
 

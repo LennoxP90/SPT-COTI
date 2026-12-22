@@ -717,20 +717,6 @@ namespace Coti.Client
       return AccessTools.Property( OpticCameraManagerType, "CurrentOpticSight" );
     }
 
-    // EFT 1.3.5 strips every engine method the game never calls, and the interop's rebuilt copies throw "ICall ... was
-    // not resolved" (Il2CppLint IL014). These route the ones COTI needs to a member the game ships, or skip them.
-
-    /// <summary>Sets a material's RenderType override. 1.3.5 strips it: false, the material keeps its shader's own tag.</summary>
-    internal static bool SetRenderType( Material material, string tag )
-    {
-#if SPT50
-      return false;
-#else
-      material.SetOverrideTag( "RenderType", tag );
-      return true;
-#endif
-    }
-
     /// <summary>A collimator's lens renderer: a property on 1.3.5, the serialized field before.</summary>
     internal static Renderer CollimatorLens( CollimatorSight sight )
     {

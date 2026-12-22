@@ -303,7 +303,7 @@ namespace Coti.Client
 
       foreach( var material in Resources.FindObjectsOfTypeAll<Material>() )
         if( material != null && TerrainShaders.Contains( material.shader ) && !meshMaterials.Contains( material ) )
-          EftCompat.SetRenderType( material, CotiRenderTypeTag.DrawnByCoti );
+          material.SetOverrideTag( "RenderType", CotiRenderTypeTag.DrawnByCoti );
     }
 
     // A flat GridVertices x GridVertices grid over 0..1 in x and z, lifted in the shader; 16-bit indices.

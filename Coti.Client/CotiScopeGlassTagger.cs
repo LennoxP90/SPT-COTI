@@ -66,7 +66,7 @@ namespace Coti.Client
                 Plugin.Log.LogInfo( $"[COTI] scope glass: {material.name} in {prefab.name} left untagged, it is the red dot's window" );
               continue;
             }
-            EftCompat.SetRenderType( material, tag );
+            material.SetOverrideTag( RenderType, tag );
             Tagged.Add( material );
             count++;
           }
@@ -163,7 +163,7 @@ namespace Coti.Client
       Tagged.RemoveWhere( material => material == null );
       var tag = CotiRenderTypeTag.GlassTag( mode );
       foreach( var material in Tagged )
-        EftCompat.SetRenderType( material, tag );
+        material.SetOverrideTag( RenderType, tag );
       if( _mode == mode && !_mixed )
         return;
 
@@ -187,7 +187,7 @@ namespace Coti.Client
         var current = material.GetTag( RenderType, false );
         if( current == tag || !CotiRenderTypeTag.IsGlassTag( current ) || WorldGlassIds.Contains( material.GetInstanceID() ) )
           continue;
-        EftCompat.SetRenderType( material, tag );
+        material.SetOverrideTag( RenderType, tag );
         count++;
       }
       return count;
