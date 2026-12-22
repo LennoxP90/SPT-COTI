@@ -193,7 +193,7 @@ namespace Coti.Client
       var any = false;
       foreach( var material in Slots )
         any |= material != null && Wanted.ContainsKey( material.GetInstanceID() );
-      if( !any || renderer.InParent<Player>( true ) != null || renderer.InParent<LootItem>( true ) != null )
+      if( !any || renderer.GetComponentInParent<Player>( true ) != null || renderer.GetComponentInParent<LootItem>( true ) != null )
         return;
 
       var bounds = renderer.bounds;

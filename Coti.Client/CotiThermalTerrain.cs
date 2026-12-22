@@ -138,7 +138,7 @@ namespace Coti.Client
         if( heightmap == null )
           continue;
 
-        var holes = EftCompat.TerrainHoles( data );
+        var holes = data.holesTexture;
         var size = data.size;
         var sizeAndResolution = new Vector4( size.x, size.y, size.z, data.heightmapResolution );
         var nx = Mathf.Max( 1, Mathf.CeilToInt( size.x / PatchMetres ) );

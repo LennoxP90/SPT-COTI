@@ -85,7 +85,7 @@ namespace Coti.Client
 
         // ThermalVision's buffers: in a forward camera with no G-buffer they can draw over the finished frame. The
         // volumetric renderer is already off from Clone.
-        EftCompat.RemoveAllCommandBuffers( camera );
+        camera.RemoveAllCommandBuffers();
 
         // Kept on the clone for ThermalVision.Awake (see StripComponentNames), but it resamples the finished image,
         // alpha included, and alpha is each surface's distance: at a scope's zoom it shortens distances and the

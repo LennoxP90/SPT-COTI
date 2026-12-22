@@ -1,3 +1,11 @@
-IL014 Coti.Client.CotiSightFont.Draw   # unreachable on 5.0: Ensure returns false while EftCompat.FontGlyphs is false
-IL014 Coti.Client.CotiSightFont.Quads  # same
-IL014 Coti.Client.CotiThermalWorld.WriteEveryBlock  # the per-material loop runs zero times while EftCompat.PerMaterialBlocks is false
+# IL014: the interop alone looks unregistered; SPT BE 45b1799's loader registers these ICalls (asked of the running client).
+IL014 Coti.Client.CotiShaderBundle.Load               # AssetBundle.LoadFromFile
+IL014 Coti.Client.CotiThermalRig.ApplyRenderMode      # Camera.RemoveAllCommandBuffers
+IL014 Coti.Client.CotiCullMirror.Apply                # Camera.layerCullSpherical
+IL014 Coti.Client.CotiCollimatorCompositor.DrawMessage  # Renderer.localBounds
+IL014 Coti.Client.CotiThermalWorld.FrontAlong         # Renderer.localBounds
+IL014 Coti.Client.CotiScopeGlassTagger.IsRedDotWindow # Mesh.GetSubMesh
+IL014 Coti.Client.CotiThermalTerrain.LayOut           # TerrainData.holesTexture
+IL014 Coti.Client.CotiSightFont.Draw                  # Font.RequestCharactersInTexture, Font.GetCharacterInfo
+IL014 Coti.Client.CotiSightFont.Quads                 # Font.GetCharacterInfo
+IL014 Coti.Client.CotiThermalWorld.WriteEveryBlock    # Renderer.GetPropertyBlock( block, index ), MaterialPropertyBlock.isEmpty

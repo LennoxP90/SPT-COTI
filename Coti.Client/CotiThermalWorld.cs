@@ -754,8 +754,7 @@ namespace Coti.Client
       }
 
       renderer.SharedMaterialsInto( Slots );
-      var slots = EftCompat.PerMaterialBlocks ? Slots.Count : 0;
-      for( var i = 0; i < slots; i++ )
+      for( var i = 0; i < Slots.Count; i++ )
       {
         Block.Clear();
         renderer.GetPropertyBlock( Block, i );
@@ -833,7 +832,7 @@ namespace Coti.Client
         controller.ChildrenInto( true, FoundLights );
         foreach( var light in FoundLights )
           if( Lights.Count < MaxDeviceLights && light.type == LightType.Spot && !IsInfrared( light )
-              && light.InParent<LaserBeam>( true ) == null )
+              && light.GetComponentInParent<LaserBeam>( true ) == null )
             Lights.Add( light );
       }
 
@@ -971,7 +970,7 @@ namespace Coti.Client
     // How far along a direction a renderer's mesh reaches: the farthest corner of its own bounds, in the world.
     private static float FrontAlong( Renderer renderer, Vector3 axis )
     {
-      var bounds = EftCompat.LocalBounds( renderer );
+      var bounds = renderer.localBounds;
       var toWorld = renderer.localToWorldMatrix;
       var farthest = float.MinValue;
       for( var i = 0; i < 8; i++ )

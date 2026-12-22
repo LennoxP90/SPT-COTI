@@ -32,21 +32,6 @@ namespace Coti.Client
       root.transform.ChildrenInto( includeInactive, into );
     }
 
-    /// <summary>
-    /// Component.GetComponentInParent&lt;T&gt;(bool). SPT's Il2CppInterop 1.6.7 generates that overload with T unconstrained
-    /// while its body casts to T, so the JIT rejects every call (Il2CppLint IL013); 5.0 looks the type up by its il2cpp
-    /// type instead.
-    /// </summary>
-    internal static T InParent<T>( this Component child, bool includeInactive ) where T : Component
-    {
-#if SPT50
-      var found = child.GetComponentInParent( Il2CppInterop.Runtime.Il2CppType.Of<T>(), includeInactive );
-      return found == null ? null : found.TryCast<T>();
-#else
-      return child.GetComponentInParent<T>( includeInactive );
-#endif
-    }
-
     internal static void ComponentsInto<T>( this Component root, List<T> into ) where T : Component
     {
 #if SPT50

@@ -102,11 +102,11 @@ namespace Coti.Client
       var mesh = filter != null ? filter.sharedMesh : null;
       if( mesh == null || mesh.subMeshCount == 0 )
         return false;
-      var glass = InRoot( root, renderer.transform, EftCompat.SubMeshBounds( mesh, Mathf.Min( index, mesh.subMeshCount - 1 ) ) );
+      var glass = InRoot( root, renderer.transform, mesh.GetSubMesh( Mathf.Min( index, mesh.subMeshCount - 1 ) ).bounds );
       var covers = false;
       foreach( var lens in Lenses )
         covers |= CotiScopeGlass.CoversLens( Corner( glass.min ), Corner( glass.max ), Corner( lens.min ), Corner( lens.max ) );
-      var underOptic = renderer.InParent<EFT.CameraControl.OpticSight>( true ) != null;
+      var underOptic = renderer.GetComponentInParent<EFT.CameraControl.OpticSight>( true ) != null;
       return CotiScopeGlass.IsRedDotWindow( objectName, underOptic, covers );
     }
 

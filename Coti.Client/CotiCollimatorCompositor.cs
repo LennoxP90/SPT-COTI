@@ -411,7 +411,7 @@ namespace Coti.Client
         var window = WindowOf( lens );
         var hidden = CotiLensMeshes.Hidden( lens );
         var local = hidden != null ? hidden.bounds
-            : window == lens ? EftCompat.LocalBounds( lens ) : lens.GetComponent<MeshFilter>().sharedMesh.bounds;
+            : window == lens ? lens.localBounds : lens.GetComponent<MeshFilter>().sharedMesh.bounds;
         var toWorld = hidden != null || window == lens ? lens.localToWorldMatrix : WindowMatrix( lens, window );
         for( var corner = 0; corner < 8; corner++ )
         {

@@ -190,7 +190,7 @@ namespace Coti.Client
 
         _loadedPath = path;
 
-        _bundle = EftCompat.LoadBundle( path );
+        _bundle = AssetBundle.LoadFromFile( path );
 
         if( _bundle == null )
         {
