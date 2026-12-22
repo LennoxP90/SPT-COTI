@@ -741,7 +741,7 @@ namespace Coti.Client
       {
         Block.Clear();
         renderer.GetPropertyBlock( Block, i );
-        if( Block.isEmpty || onlyStale && Holds( Block, values ) )
+        if( Block.Empty() || onlyStale && Holds( Block, values ) )
           continue;
         Write( Block, values );
         renderer.SetPropertyBlock( Block, i );

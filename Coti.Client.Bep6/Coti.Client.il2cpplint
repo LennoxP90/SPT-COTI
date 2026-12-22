@@ -8,7 +8,7 @@ IL014 Coti.Client.CotiScopeGlassTagger.IsRedDotWindow # Mesh.GetSubMesh
 IL014 Coti.Client.CotiThermalTerrain.LayOut           # TerrainData.holesTexture
 IL014 Coti.Client.CotiSightFont.Draw                  # Font.RequestCharactersInTexture, Font.GetCharacterInfo
 IL014 Coti.Client.CotiSightFont.Quads                 # Font.GetCharacterInfo
-IL014 Coti.Client.CotiThermalWorld.WriteEveryBlock    # Renderer.GetPropertyBlock( block, index ), MaterialPropertyBlock.isEmpty
+IL014 Coti.Client.CotiThermalWorld.WriteEveryBlock    # Renderer.GetPropertyBlock( block, index )
 IL014 Coti.Client.CotiThermalWorld.TagUntaggedMaterials  # Material.SetOverrideTag, here and below
 IL014 Coti.Client.CotiThermalWorld.TagParticleOnly
 IL014 Coti.Client.CotiThermalWorld.TagGlass

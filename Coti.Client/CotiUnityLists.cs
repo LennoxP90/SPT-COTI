@@ -54,6 +54,24 @@ namespace Coti.Client
 #endif
     }
 
+#if SPT50
+    private static readonly System.IntPtr IsEmptyCall =
+        Il2CppInterop.Runtime.IL2CPP.il2cpp_resolve_icall( "UnityEngine.MaterialPropertyBlock::get_isEmpty_Injected" );
+#endif
+
+    /// <summary>
+    /// MaterialPropertyBlock.isEmpty. On 5.0 the interop's own reads true for a full block: the engine answers in one byte
+    /// and the interop reads four.
+    /// </summary>
+    internal static unsafe bool Empty( this MaterialPropertyBlock block )
+    {
+#if SPT50
+      return IsEmptyCall == System.IntPtr.Zero || ( (delegate* unmanaged<System.IntPtr, byte>)IsEmptyCall )( block.m_Ptr ) != 0;
+#else
+      return block.isEmpty;
+#endif
+    }
+
     internal static void ActiveTerrainsInto( List<Terrain> into )
     {
 #if SPT50

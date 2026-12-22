@@ -3,6 +3,11 @@ using System.Collections.Generic;
 using Coti.Shared;
 using UnityEngine;
 using UnityEngine.Rendering;
+#if SPT50
+using PlaneArray = Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<UnityEngine.Plane>;
+#else
+using PlaneArray = UnityEngine.Plane[];
+#endif
 
 namespace Coti.Client
 {
@@ -51,7 +56,8 @@ namespace Coti.Client
     // One block per patch, refilled by every layout; grows to the most patches a raid has needed and is reused after that.
     private static readonly List<MaterialPropertyBlock> Blocks = new List<MaterialPropertyBlock>();
     private static readonly List<View> Views = new List<View>();
-    private static readonly Plane[] Planes = new Plane[6];
+    // The game fills this one: a managed array would be filled as a copy on 5.0 and stay all zero, which culls nothing.
+    private static readonly PlaneArray Planes = new Plane[6];
     private static readonly HashSet<Shader> TerrainShaders = new HashSet<Shader>();
     private static int _loaded;
     private static int _shown;
