@@ -183,7 +183,6 @@ namespace Coti.Client
 
     private static void EnableBtdhCompat()
     {
-#if SPT41 || SPT40
       if( !BtdhCompat.IsPresent() )
         return;
 
@@ -202,7 +201,6 @@ namespace Coti.Client
       {
         Log.LogError( $"[COTI] BTDH compatibility patch failed to enable - the wheel cannot switch COTI devices, use COTI's own key: {ex}" );
       }
-#endif
     }
 
     private static void EnablePipBypass()

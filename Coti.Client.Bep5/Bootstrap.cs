@@ -22,6 +22,7 @@ namespace Coti.Client
   [BepInDependency( "com.fika.core", BepInDependency.DependencyFlags.SoftDependency )]
   [BepInDependency( "com.fika.headless", BepInDependency.DependencyFlags.SoftDependency )]
   [BepInDependency( "com.fiodor.pipdisabler", BepInDependency.DependencyFlags.SoftDependency )]
+  [BepInDependency( "com.dmnv.bettertacticaldeviceshandling", BepInDependency.DependencyFlags.SoftDependency )]
   [BepInPlugin( "com.lennoxp90.coti", "ECOTI", CotiVersion.Current )]
   public class CotiBep5Plugin : BaseUnityPlugin
   {
