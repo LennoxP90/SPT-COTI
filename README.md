@@ -46,7 +46,7 @@ Modelled on the Safran DSI AN/PAS-29B.
   own button. It never touches a TR-1 or TSR, which have their own key. The night vision stays on when the thermal goes off. Powering up shows the device's
   own `Initializing...`, then the thermal arrives with the core's calibration click; powering down
   shows `Power Off...`. Switch the sequence off in F12 for an instant toggle.
-- **Mounts to the game's own goggles** - PVS-14, N-15, GPNVG-18, PNV-10T and PNV-57E - each with its
+- **Mounts to the game's own goggles** - PVS-14, N-15, GPNVG-18, PNV-10T, PNV-57E and, on SPT 5.0, PVS-31A - each with its
   own tuned position. Goggles from other mods are covered by addon files (see `ADDONS.md`). A device
   whose mod is not installed is skipped silently.
 - **Other players see it on you.** It renders on your head in third person and is hidden from your
@@ -169,6 +169,7 @@ not a copy of the 3.x files.
 - **Carries over:** the mod id, the item ids, the device files (the same format on both lines, including each tube's
   circle) and the meaning of every `config/config.json` setting.
 - **Does not:** the 3.x client plugin and server files, and the 4.1 bundles.
+- **New in 4.0.3:** the PVS-31A of SPT 5.0 fits without an addon.
 - **New in 4.0.2:** the TR-1 riser and the TSR rings can be switched from the wheel of Better Tactical Devices Handling 2.0.0.
 - **Fixed in 4.0.1:** a red dot on the TR-1 riser shows the heat and the riser's messages again. Updating no longer resets your settings: the
   server creates `config/` when it is missing and leaves your files alone. The device files in `nvghostcompat/` are still replaced, so keep a

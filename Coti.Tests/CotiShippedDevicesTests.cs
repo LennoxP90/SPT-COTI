@@ -152,7 +152,7 @@ public class CotiShippedDevicesTests
         0.036f, -0.067f, 0.05f,
         -90f, 0f, 0f,
         0f, 0f, 0f, 1.24f)]
-    [InlineData("com.wtt.contentbackport_pvs31a.json",
+    [InlineData("vanilla_pvs31a.json",
         0.5353f, 0.4991f, 0.27362f, 0.01f,
         "",
         0.034f, -0.073f, 0.03f,
@@ -243,7 +243,7 @@ public class CotiShippedDevicesTests
         // A vanilla device must not gate itself behind a mod, and a device built on another mod's
         // items must gate itself. Without the gate, a player lacking the host mod gets a
         // prefab-ambiguity warning instead of one line naming what is missing.
-        var vanilla = new[] { "vanilla_gpnvg.json", "vanilla_n15.json", "vanilla_pvs14.json", "vanilla_pnv57e.json", "vanilla_pnv10t.json" };
+        var vanilla = new[] { "vanilla_gpnvg.json", "vanilla_n15.json", "vanilla_pvs14.json", "vanilla_pnv57e.json", "vanilla_pnv10t.json", "vanilla_pvs31a.json" };
 
         foreach (var (name, device) in ShippedDevices())
         {
@@ -263,7 +263,6 @@ public class CotiShippedDevicesTests
     [InlineData("com.c11.truenorth4_anpvs5a.json", "com.c11.truenorth4")]
     [InlineData("com.c11.truenorth4_dtnvs.json", "com.c11.truenorth4")]
     [InlineData("com.wtt.cag_dtnvs.json", "com.wtt.cag")]
-    [InlineData("com.wtt.contentbackport_pvs31a.json", "com.wtt.contentbackport")]
     [InlineData("com.crackbone.artem-wtt_gpnvg18.json", "com.crackbone.artem-wtt")]
     [InlineData("com.crackbone.artem-wtt_pvs31.json", "com.crackbone.artem-wtt")]
     [InlineData("com.crackbone.artem-wtt_pvs31_wide.json", "com.crackbone.artem-wtt")]

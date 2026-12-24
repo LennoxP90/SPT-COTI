@@ -307,7 +307,6 @@ distributed separately, under `addons/` in the COTI source, one folder per host 
 | Addon | Needs | Covers |
 |---|---|---|
 | `wtt-cag` | WTT - CAG (`com.wtt.cag`) | ACTinBlack DTNVS, both phosphor variants |
-| `wtt-contentbackport` | WTT - ContentBackport (`com.wtt.contentbackport`) | AN/PVS-31A |
 | `c11-true-north` | C11 - True North (`com.c11.truenorth4`) | Argus Chimera (three variants), ITT AN/PVS-5A, ACTinBlack DTNVS |
 | `ISB Aishi` | ISB Aishi (`com.samc137.aishi`) | L3Harris GPNVG-18, L3Harris PVS-31A |
 | `wtt-artem` | WTT - Artem (`com.crackbone.artem-wtt`) | GPNVG-18 (White, OD, Black), PVS-31, PVS-31 (Wide) |

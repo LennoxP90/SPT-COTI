@@ -160,7 +160,7 @@ public class CotiSlotInjector : IOnLoad
 
     var items = templateTable.Items;
 
-    // Normal case: some hosts come from optional mods (the PVS-31A is a separate mod), so a
+    // Normal case: some hosts come from optional mods (and the PVS-31A is not in SPT 4.1), so a
     // supported host that is not installed is logged at Debug only.
     if( !items.TryGetValue( new MongoId( hostId ), out var host ) )
     {

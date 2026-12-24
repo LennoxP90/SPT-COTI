@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "device": "com.wtt.contentbackport_pvs31a",
+  "device": "vanilla_pvs31a",
   "displayName": "PVS-31A",
-  "requires": "com.wtt.contentbackport",
   "tuned": true,
   "hosts": [
     {
-      "id": "689b889473ebd6871805edd6"
+      "id": "689b889473ebd6871805edd6",
+      "prefab": "assets/content/items/equipment/customizable/nvg_l3_pvs31a/nvg_l3_pvs31a.bundle",
+      "label": "PVS-31A"
     }
   ],
   "mask": {

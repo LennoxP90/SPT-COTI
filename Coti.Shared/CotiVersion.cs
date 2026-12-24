@@ -21,7 +21,7 @@ namespace Coti.Shared
     /// SPT 5.0 line, the first against retail EFT and the first on il2cpp. Bump here and the 5.0
     /// client and server both follow.
     /// </summary>
-    public const string Spt50 = "4.0.2";
+    public const string Spt50 = "4.0.3";
 
     /// <summary>
     /// Whichever line this build belongs to. A const, so it is usable in the BepInPlugin attribute.
