@@ -96,7 +96,16 @@ namespace Coti.Client
           continue;
 
         var hash = EftCompat.GetItemHash( item );
-        if( creator.TryGetIconPath( hash, out _ ) )
+        var cached = creator.TryGetIconPath( hash, out var cachedPath );
+
+        // The game never draws a cached icon again, so a blank one has to leave its cache first.
+        if( cached && CotiIconSync.ShouldRender( wanted.Sha ) && CotiIconSync.IsBlank( TryRead( cachedPath ) ) )
+        {
+          EftCompat.RemoveFromIconCaches( creator, hash );
+          cached = false;
+        }
+
+        if( cached )
           pending.Add( (wanted, hash) );
         else if( CotiIconSync.ShouldRender( wanted.Sha ) )
         {
@@ -112,6 +121,7 @@ namespace Coti.Client
 
       var send = new List<(string Id, byte[] Png)>();
       var unrendered = 0;
+      var blank = 0;
       foreach( var (wanted, hash) in pending )
       {
         if( !creator.TryGetIconPath( hash, out var path ) )
@@ -121,12 +131,20 @@ namespace Coti.Client
         }
 
         var png = TryRead( path );
+        if( CotiIconSync.IsBlank( png ) )
+        {
+          blank++;
+          continue;
+        }
         if( png != null && CotiIconSync.ShouldSend( wanted.Sha, CotiIconSync.Sha256Hex( png ) ) )
           send.Add( (wanted.Id, png) );
       }
       if( unrendered > 0 )
         Plugin.Log.LogInfo( $"[COTI] Item icons: {unrendered} not cached by the game (rendered before their full textures " +
                             "loaded, which the game does not save); sent on a later launch" );
+
+      if( blank > 0 )
+        Plugin.Log.LogInfo( $"[COTI] Item icons: {blank} drawn blank by the game, not sent; drawn again on the next launch" );
 
       if( send.Count == 0 )
       {

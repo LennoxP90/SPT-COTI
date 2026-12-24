@@ -727,6 +727,18 @@ namespace Coti.Client
 #endif
     }
 
+    /// <summary>
+    /// Whether a red dot is showing. 5.0 draws the lens itself and leaves its renderer disabled, so only the sight knows.
+    /// </summary>
+    internal static bool CollimatorInUse( CollimatorSight sight )
+    {
+#if SPT50
+      return sight.IsEnabled;
+#else
+      return sight.CollimatorMeshRenderer.enabled;
+#endif
+    }
+
     internal static bool TryGetOptic( out Camera camera, out OpticSight sight )
     {
       camera = null;

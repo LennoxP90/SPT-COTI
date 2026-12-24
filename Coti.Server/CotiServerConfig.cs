@@ -56,6 +56,7 @@ public class CotiServerConfig
 
     try
     {
+      ConfigFile.Read( FilePath );     // makes a missing file
       // Read through ModHelper because JsonUtil skips comments, which a config.json may carry.
       var file = modHelper.GetJsonDataFromFile<CotiConfigFile>(
           Path.GetDirectoryName( FilePath )!, Path.GetFileName( FilePath ) );

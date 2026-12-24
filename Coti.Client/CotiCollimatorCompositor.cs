@@ -108,14 +108,15 @@ namespace Coti.Client
       }
 
       var window = WindowOf( lens );
-      var mesh = window == lens ? null : lens.GetComponent<MeshFilter>()?.sharedMesh;
+      // 5.0 keeps these renderers disabled and draws the lens itself, so the window comes from the mesh.
+      var mesh = window == lens && lens.enabled ? null : lens.GetComponent<MeshFilter>()?.sharedMesh;
       if( mesh == null )
       {
         buffer.DrawRenderer( lens, material, 0, pass );
         return;
       }
 
-      buffer.DrawMesh( mesh, WindowMatrix( lens, window ), material, 0, pass );
+      buffer.DrawMesh( mesh, window == lens ? lens.transform.localToWorldMatrix : WindowMatrix( lens, window ), material, 0, pass );
     }
 
     /// <summary>
@@ -412,7 +413,7 @@ namespace Coti.Client
         var hidden = CotiLensMeshes.Hidden( lens );
         var local = hidden != null ? hidden.bounds
             : window == lens ? lens.localBounds : lens.GetComponent<MeshFilter>().sharedMesh.bounds;
-        var toWorld = hidden != null || window == lens ? lens.localToWorldMatrix : WindowMatrix( lens, window );
+        var toWorld = hidden != null || window == lens ? lens.transform.localToWorldMatrix : WindowMatrix( lens, window );
         for( var corner = 0; corner < 8; corner++ )
         {
           var point = new Vector3( ( corner & 1 ) == 0 ? local.min.x : local.max.x, ( corner & 2 ) == 0 ? local.min.y : local.max.y,
@@ -490,7 +491,7 @@ namespace Coti.Client
         }
 
         var lens = EftCompat.CollimatorLens( sight );
-        if( lens != null && lens.enabled && lens.gameObject.activeInHierarchy
+        if( lens != null && EftCompat.CollimatorInUse( sight ) && lens.gameObject.activeInHierarchy
             && ( lens.transform.position - eye ).sqrMagnitude <= rangeSquared
             && ThermalRiserState.IsOnRiser( sight.transform ) )
           Lenses.Add( lens );

@@ -1,6 +1,6 @@
 # COTI - Clip-On Thermal Imager
 
-A clip-on thermal imager for **SPT 5.0** (4.0.0), **SPT 4.1** (3.7.x) and **SPT 4.0** (2.1.0, expected to be the last
+A clip-on thermal imager for **SPT 5.0** (4.0.x), **SPT 4.1** (3.7.x) and **SPT 4.0** (2.1.0, expected to be the last
 release of that line). 4.0.0 is a new line for SPT 5.0 only; see [Moving to SPT 5.0](#moving-to-spt-50-400) before you
 copy anything over. It clamps to the objective of a night vision device and
 injects a thermal overlay **into the tube's circle**, so heat signatures stand out while the night
@@ -168,6 +168,9 @@ not a copy of the 3.x files.
 - **Carries over:** the mod id, the item ids, the device files (the same format on both lines, including each tube's
   circle) and the meaning of every `config/config.json` setting.
 - **Does not:** the 3.x client plugin and server files, and the 4.1 bundles.
+- **Fixed in 4.0.1:** a red dot on the TR-1 riser shows the heat and the riser's messages again. Updating no longer resets your settings: the
+  server creates `config/` when it is missing and leaves your files alone. The device files in `nvghostcompat/` are still replaced, so keep a
+  copy if you changed a circle or a position in the mount editor.
 - **Added in 4.0.0:** per-tube circle position and size in the mount editor, `riser.rings.dropExtraSize` (TSR-1 and TSR-2
   stop adding a row to the gun's grid; off by default, restart the server after changing it), and heat that shows through
   foliage.

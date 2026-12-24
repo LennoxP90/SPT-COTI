@@ -333,7 +333,7 @@ public abstract class CotiDenyListStore
 
     try
     {
-      return ThermalRiserSightsFile.Parse( File.ReadAllText( FilePath ), out error );
+      return ThermalRiserSightsFile.Parse( ConfigFile.Read( FilePath ), out error );
     }
     catch( Exception ex )
     {

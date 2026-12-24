@@ -154,9 +154,9 @@
     <None Update="bundles.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <Content Update="config\config.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Update="config\riser-sights.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Update="config\scope-rings.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Written by the server when missing (ConfigFile), never shipped: an update must not replace a player's settings. -->
+    <Content Remove="config\*.json" />
+    <EmbeddedResource Include="config\*.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Target Name="StageCotiServer" AfterTargets="Build">
@@ -182,16 +182,6 @@
           DestinationFolder="$(CotiDist)\bundles\coti\%(RecursiveDir)"
           SkipUnchangedFiles="true"
           Condition="'@(CotiModelBundle)' != ''" />
-
-    <Copy SourceFiles="config\config.json"
-          DestinationFolder="$(CotiDist)\config"
-          SkipUnchangedFiles="true" />
-
-    <!-- The thermal riser and scope rings are not on 4.0, so their deny lists are not either. -->
-    <Copy SourceFiles="config\riser-sights.json;config\scope-rings.json"
-          DestinationFolder="$(CotiDist)\config"
-          SkipUnchangedFiles="true"
-          Condition="'$(SptTarget)' != '4.0'" />
 
     <ItemGroup>
       <CotiHostFile Include="$(MSBuildProjectDirectory)\..\hosts\*.json" />

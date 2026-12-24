@@ -45,7 +45,7 @@ public class CotiIconStore
       folder = Path.Combine( modHelper.GetAbsolutePathToModFolder( typeof( CotiIconStore ).Assembly ), "icons" );
       if( File.Exists( IndexPath ) )
         foreach( var (id, sha) in JsonSerializer.Deserialize<Dictionary<string, string>>( File.ReadAllText( IndexPath ) ) ?? [] )
-          if( File.Exists( PngPath( id ) ) )
+          if( File.Exists( PngPath( id ) ) && !CotiIconSync.IsBlank( File.ReadAllBytes( PngPath( id ) ) ) )
             Register( id, sha );
     }
     catch( Exception ex )
@@ -94,6 +94,8 @@ public class CotiIconStore
       return "not an id the pages list";
     if( png.Length > CotiIconSync.MaxPngBytes || !CotiIconSync.IsPng( png ) )
       return "not a PNG under the size limit";
+    if( CotiIconSync.IsBlank( png ) )
+      return "blank picture";
 
     lock( gate )
     {
